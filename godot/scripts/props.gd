@@ -22,3 +22,15 @@ static func fit(n: Node3D, h: float) -> Node3D:
     var holder := Node3D.new()
     holder.add_child(n)
     return holder
+
+static func glow(root: Node, col: Color, e: float) -> void:
+    for n in root.find_children("*", "MeshInstance3D", true, false):
+        var m := n as MeshInstance3D
+        for i in m.get_surface_override_material_count():
+            var src: Material = m.get_active_material(i)
+            if src is StandardMaterial3D:
+                var d := src.duplicate() as StandardMaterial3D
+                d.emission_enabled = true
+                d.emission = col
+                d.emission_energy_multiplier = e
+                m.set_surface_override_material(i, d)

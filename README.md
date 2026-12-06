@@ -1,8 +1,4 @@
 # Oyun2: Gece Nöbeti
-Yatay ekranlı 3D hayatta kalma + roguelike. İki sürüm var:
+Yatay ekranlı 3D hayatta kalma + roguelike (Godot 4.7, GDScript). main dalına push edince GitHub Actions APK üretir: Releases > "Gece Nöbeti (Godot) APK". Modeller derleme sırasında CC0 GitHub depolarından indirilir (CREDITS.md).
 
-- **godot/** ana oyun (Godot 4.7, GDScript). main dalına push edince GitHub Actions APK üretir: Releases > "Gece Nöbeti (Godot) APK".
-- **web/** yedek tarayıcı sürümü (TypeScript + Babylon.js + Vite + Capacitor). Kendi README'si ve derleme komutları web/ içinde (`npm install`, `npm run build`).
-
-Aşama 1: arazi, gün/gece, şövalye, joystick, zombiler, güç seçimi, otomatik kalite ayarı.
-Sıradaki aşamalar: savaş ve düşman çeşidi, eşya/yapım/ateş, boss'lar, kayıt, gerçekçi dünya modelleri.
+Özellikler: renkli tepeli arazi, çeşitli ağaç/kaya/çalı/çimen, uzak dağlar, gün/gece (gece ay ışığı ve meşale), 4 düşman türü (zombi, koşucu, yarasa, dev boss), ateş kurma, çalıdan iyileşme, her şafakta güç seçimi, düşman yön okları, otomatik kalite ayarı.

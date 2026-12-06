@@ -1,36 +1,55 @@
 class_name Zombie extends Node3D
+## Dusman: zombi, kosucu, dev (boss) ve yarasa. Hepsi geceleri kirmizi parlar.
+const KINDS := {
+    "zombi": {"model": "zombie", "h": 1.8, "spd": 1.0, "hp": 1.0, "dmg": 1.0, "move": "walk", "atk": "punch", "glow": Color(0.9, 0.15, 0.1), "fly": 0.0},
+    "kosucu": {"model": "minion-c01", "h": 1.5, "spd": 1.8, "hp": 0.6, "dmg": 0.8, "move": "movement", "atk": "movement", "glow": Color(1.0, 0.45, 0.05), "fly": 0.0},
+    "dev": {"model": "minion-d01", "h": 3.2, "spd": 0.65, "hp": 5.0, "dmg": 2.2, "move": "movement", "atk": "movement", "glow": Color(0.8, 0.1, 0.6), "fly": 0.0},
+    "yarasa": {"model": "bat", "h": 0.9, "spd": 1.6, "hp": 0.5, "dmg": 0.6, "move": "clip", "atk": "clip", "glow": Color(0.9, 0.1, 0.2), "fly": 2.0},
+}
+var kind := "zombi"
 var hp := 3.0
 var cd := 0.0
 var anim: AnimationPlayer
 var cur := ""
+var mv := ""
+var at := ""
+var info: Dictionary
+var tt := randf() * 6.0
 
 func _ready() -> void:
-    var m := Props.fit((load("res://assets/models/zombie.glb") as PackedScene).instantiate() as Node3D, 1.8)
+    info = KINDS[kind]
+    var m := Props.fit((load("res://assets/models/%s.glb" % info["model"]) as PackedScene).instantiate() as Node3D, float(info["h"]))
     add_child(m)
-    anim = m.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-    for a in ["idle", "walk", "punch"]:
-        if anim.has_animation(a):
+    Props.glow(m, info["glow"], 0.5)
+    var ap := m.find_children("*", "AnimationPlayer", true, false)
+    if ap.size() > 0:
+        anim = ap[0] as AnimationPlayer
+        for a in anim.get_animation_list():
             anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-    play("walk")
+        var names := anim.get_animation_list()
+        mv = info["move"] if anim.has_animation(info["move"]) else (names[0] if names.size() > 0 else "")
+        at = info["atk"] if anim.has_animation(info["atk"]) else mv
+        play(mv)
 
 func play(n: String) -> void:
-    if cur == n or not anim.has_animation(n):
+    if anim == null or n == "" or cur == n or not anim.has_animation(n):
         return
     cur = n
     anim.play(n, 0.2)
 
 func step(dt: float, p: Player, day: int) -> void:
+    tt += dt
     var d := p.position - position
     d.y = 0.0
-    var sp := minf(1.8 + day * 0.2, 4.2)
-    if d.length() > 1.3:
+    var sp := minf(1.8 + day * 0.2, 4.2) * float(info["spd"])
+    if d.length() > 1.4:
         position += d.normalized() * sp * dt
-        play("walk")
+        play(mv)
     else:
-        play("punch")
+        play(at)
         cd -= dt
         if cd <= 0.0:
-            p.hp -= 7 + day
+            p.damage((7.0 + day) * float(info["dmg"]))
             cd = 1.0
-    position.y = World.height(position.x, position.z)
+    position.y = World.height(position.x, position.z) + float(info["fly"]) * (1.0 + 0.15 * sin(tt * 5.0))
     rotation.y = atan2(d.x, d.z)

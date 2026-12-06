@@ -16,9 +16,13 @@ jobs:
           cp /tmp/kk/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb godot/assets/models/knight.glb
           git clone -q --depth 1 https://github.com/Vuena/free-low-poly-characters-cc0.git /tmp/vu
           cp /tmp/vu/GLB/blocky_09_zombie.glb godot/assets/models/zombie.glb
-          git clone -q --depth 1 https://github.com/kayquer/scitizia-natureza-64.git /tmp/sc
-          for n in pinheiro arvore_folhosa arvore_seca pedra pedra_grande arbusto_verde; do cp /tmp/sc/modelos/$n.glb godot/assets/models/; done
-          ls -la godot/assets/models
+          git clone -q --depth 1 https://github.com/Ariescar/gobkit-free-assets.git /tmp/gk
+          for n in TreeHigh001 TreeHigh002 TreeHigh003 TreeMed001 TreeMed002 TreeMed003 TreeLow001 TreeLow002 TreeLow003 TreeLow004 Bush001 Bush002 Rock001 Rock002 Rock003 Grass001 Grass002 Grass003 Reed001 Reed002 Cliff001 Cliff002 Cliff003 Mountain001 Mountain002 Mountain003 MountainFar001 MountainFar002 MountainFar003 minion-c01 minion-d01 Bat; do
+            f=$(find /tmp/gk -name "$n.glb" | head -1)
+            test -n "$f" || { echo "EKSIK: $n"; exit 1; }
+            cp "$f" "godot/assets/models/$(echo $n | tr A-Z a-z).glb"
+          done
+          ls godot/assets/models | wc -l
       - name: Godot ve export sablonlari
         run: |
           curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"

@@ -10,6 +10,8 @@ var atk := 0.0
 var face := 0.0
 var anim: AnimationPlayer
 var cur := ""
+var torch: OmniLight3D
+signal hurt
 
 func _ready() -> void:
     var m := Props.fit((load("res://assets/models/knight.glb") as PackedScene).instantiate() as Node3D, 1.9)
@@ -19,6 +21,16 @@ func _ready() -> void:
         if anim.has_animation(a):
             anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
     play("Idle")
+    torch = OmniLight3D.new()
+    torch.light_color = Color(1.0, 0.78, 0.5)
+    torch.omni_range = 15.0
+    torch.light_energy = 0.0
+    torch.position = Vector3(0, 2.2, 0)
+    add_child(torch)
+
+func damage(a: float) -> void:
+    hp -= a
+    hurt.emit()
 
 func play(n: String, speed := 1.0) -> void:
     if not anim.has_animation(n) or (cur == n and anim.is_playing()):
@@ -73,13 +85,17 @@ func attack(w: World, zs: Array) -> void:
             best = o
     if best == null:
         return
+    if best.type == "c":
+        return
     best.hp -= 1
     if best.hp <= 0:
         best.n.queue_free()
         w.objs.erase(best)
         if best.type == "w":
             wood += 2
-        else:
+        elif best.type == "s":
             stone += 2
+        else:
+            hp = minf(max_hp, hp + 12.0)
     else:
         best.n.scale *= 0.93
