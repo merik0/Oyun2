@@ -1,0 +1,169 @@
+class_name Hud extends CanvasLayer
+## Yatay arayuz: can cubugu, bilgi, sanal joystick, vur dugmesi, guc secimi, oyun sonu.
+signal picked(i: int)
+var move := Vector2.ZERO
+var holding := false
+var blocked := false
+var _jid := -1
+var _aid := -1
+var _jo := Vector2.ZERO
+var hpb: ProgressBar
+var info: Label
+var base: Panel
+var knob: Panel
+var atk: Panel
+var hint: Label
+var pick: Control
+var pbox: VBoxContainer
+var over: Control
+var osum: Label
+var root: Control
+
+func _circle(sz: float, col: Color) -> Panel:
+    var p := Panel.new()
+    p.size = Vector2(sz, sz)
+    p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var s := StyleBoxFlat.new()
+    s.bg_color = col
+    s.set_corner_radius_all(int(sz / 2.0))
+    s.border_color = Color(1, 1, 1, 0.3)
+    s.set_border_width_all(3)
+    p.add_theme_stylebox_override("panel", s)
+    return p
+
+func _overlay() -> Control:
+    var c := Control.new()
+    c.set_anchors_preset(Control.PRESET_FULL_RECT)
+    var bg := ColorRect.new()
+    bg.color = Color(0.02, 0.03, 0.05, 0.85)
+    bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+    c.add_child(bg)
+    var cc := CenterContainer.new()
+    cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+    c.add_child(cc)
+    var vb := VBoxContainer.new()
+    vb.add_theme_constant_override("separation", 12)
+    cc.add_child(vb)
+    c.visible = false
+    root.add_child(c)
+    return c
+
+func _ready() -> void:
+    root = Control.new()
+    root.set_anchors_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(root)
+    hpb = ProgressBar.new()
+    hpb.position = Vector2(24, 16)
+    hpb.size = Vector2(240, 20)
+    hpb.show_percentage = false
+    hpb.max_value = 100
+    root.add_child(hpb)
+    info = Label.new()
+    info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    info.size = Vector2(320, 60)
+    root.add_child(info)
+    base = _circle(110, Color(1, 1, 1, 0.08))
+    base.visible = false
+    knob = _circle(40, Color(1, 1, 1, 0.4))
+    knob.position = Vector2(35, 35)
+    base.add_child(knob)
+    root.add_child(base)
+    atk = _circle(120, Color(0.9, 0.7, 0.3, 0.25))
+    var l := Label.new()
+    l.text = "Vur"
+    l.set_anchors_preset(Control.PRESET_FULL_RECT)
+    l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    atk.add_child(l)
+    root.add_child(atk)
+    hint = Label.new()
+    hint.text = "Sol tarafi surukle: yuru. Vur: agac, tas ve zombilere. Geceleri zombiler gelir."
+    hint.position = Vector2(300, 670)
+    root.add_child(hint)
+    get_tree().create_timer(9.0).timeout.connect(hint.hide)
+    pick = _overlay()
+    pbox = pick.get_child(1).get_child(0) as VBoxContainer
+    over = _overlay()
+    var ob := over.get_child(1).get_child(0) as VBoxContainer
+    var ot := Label.new()
+    ot.text = "Gece seni yendi"
+    ot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    ot.add_theme_font_size_override("font_size", 32)
+    ob.add_child(ot)
+    osum = Label.new()
+    osum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    ob.add_child(osum)
+    var rb := Button.new()
+    rb.text = "Yeni dunya"
+    rb.custom_minimum_size = Vector2(320, 64)
+    rb.pressed.connect(func(): get_tree().reload_current_scene())
+    ob.add_child(rb)
+
+func _process(_dt: float) -> void:
+    var sz := get_viewport().get_visible_rect().size
+    atk.position = Vector2(sz.x - 170, sz.y - 170)
+    info.position = Vector2(sz.x - 344, 12)
+    hint.position = Vector2(sz.x / 2.0 - 260, sz.y - 40)
+
+func _input(e: InputEvent) -> void:
+    if blocked:
+        return
+    var sz := get_viewport().get_visible_rect().size
+    if e is InputEventScreenTouch:
+        var t := e as InputEventScreenTouch
+        if t.pressed:
+            if t.position.distance_to(atk.position + Vector2(60, 60)) < 90.0:
+                _aid = t.index
+                holding = true
+            elif t.position.x < sz.x * 0.5 and _jid == -1:
+                _jid = t.index
+                _jo = t.position
+                base.position = t.position - Vector2(55, 55)
+                knob.position = Vector2(35, 35)
+                base.visible = true
+        else:
+            if t.index == _aid:
+                _aid = -1
+                holding = false
+            if t.index == _jid:
+                _jid = -1
+                move = Vector2.ZERO
+                base.visible = false
+    elif e is InputEventScreenDrag and (e as InputEventScreenDrag).index == _jid:
+        var d := ((e as InputEventScreenDrag).position - _jo).limit_length(46.0)
+        move = d / 46.0
+        knob.position = Vector2(35, 35) + d
+
+func set_stats(p: Player, day: int, ph: float, night: bool) -> void:
+    hpb.max_value = p.max_hp
+    hpb.value = p.hp
+    info.text = "Gun %d - %02d:00%s\nOdun %d - Tas %d - Can %d" % [day, int(ph * 24.0), " (gece)" if night else "", p.wood, p.stone, int(ceil(p.hp))]
+
+func show_pick(day: int, opts: Array) -> void:
+    for c in pbox.get_children():
+        c.queue_free()
+    var tl := Label.new()
+    tl.text = "Gun %d: bir guc sec" % day
+    tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    tl.add_theme_font_size_override("font_size", 28)
+    pbox.add_child(tl)
+    for i in opts.size():
+        var b := Button.new()
+        b.text = opts[i]
+        b.custom_minimum_size = Vector2(420, 64)
+        b.pressed.connect(func(): picked.emit(i))
+        pbox.add_child(b)
+    pick.visible = true
+    blocked = true
+    move = Vector2.ZERO
+    holding = false
+
+func hide_pick() -> void:
+    pick.visible = false
+    blocked = false
+
+func show_over(day: int, kills: int) -> void:
+    osum.text = "Gun %d - %d zombi" % [day, kills]
+    over.visible = true
+    blocked = true

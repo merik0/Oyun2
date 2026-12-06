@@ -1,0 +1,60 @@
+name: Godot Android APK
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: write }
+env: { GODOT: "4.7.2-stable", GODOT_DIR: "4.7.2.stable" }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: CC0 modelleri indir
+        run: |
+          mkdir -p godot/assets/models
+          git clone -q --depth 1 https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0.git /tmp/kk
+          cp /tmp/kk/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb godot/assets/models/knight.glb
+          git clone -q --depth 1 https://github.com/Vuena/free-low-poly-characters-cc0.git /tmp/vu
+          cp /tmp/vu/GLB/blocky_09_zombie.glb godot/assets/models/zombie.glb
+          git clone -q --depth 1 https://github.com/kayquer/scitizia-natureza-64.git /tmp/sc
+          for n in pinheiro arvore_folhosa arvore_seca pedra pedra_grande arbusto_verde; do cp /tmp/sc/modelos/$n.glb godot/assets/models/; done
+          ls -la godot/assets/models
+      - name: Godot ve export sablonlari
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"
+          curl -sSL -o tpl.tpz "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_export_templates.tpz"
+          unzip -q godot.zip && sudo mv "Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_DIR} /tmp/tpl
+          unzip -q tpl.tpz -d /tmp/tpl && mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_DIR}/
+      - name: Android SDK araclari
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "build-tools;35.0.1" "build-tools;36.0.0" "platforms;android-35" "platforms;android-36" || true
+      - name: Imza anahtari ve Godot ayarlari
+        run: |
+          keytool -genkey -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${HOME}/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+      - name: Projeyi iceri al ve APK uret
+        working-directory: godot
+        run: |
+          mkdir -p build
+          godot --headless --import || true
+          godot --headless --export-debug "Android" build/gece-nobeti.apk
+          ls -la build
+          test -f build/gece-nobeti.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: gece-nobeti-godot-apk, path: godot/build/gece-nobeti.apk }
+      - name: Release olarak yayinla
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete godot-apk-latest -y --cleanup-tag || true
+          gh release create godot-apk-latest godot/build/gece-nobeti.apk --title "Gece Nöbeti (Godot) APK" --notes "Son derleme: ${{ github.sha }}"
