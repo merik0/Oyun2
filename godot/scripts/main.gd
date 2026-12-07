@@ -1,6 +1,7 @@
 extends Node3D
-## Gece Nobeti: gun/gece dongusu, isik, kamera, kalite ayari ve oyun akisi.
+## Gece Nobeti: gunduz loot ve insa, gece savunma, 7. gece Kan Ayi. Isik, kamera, ses ve kalite ayari.
 const UPG := ["Kalın deri: +30 can", "Keskin balta: +1 hasar", "Hafif ayak: +12% hız", "Şifa: canı doldur", "Bol hasat: +6 odun, +4 taş"]
+const DAY_LEN := 150.0
 var world: World
 var player: Player
 var hud: Hud
@@ -11,6 +12,7 @@ var moon: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var cam: Camera3D
+var sfx: Sfx
 var t := 0.25
 var prev := 0.25
 var day := 1
@@ -24,10 +26,19 @@ var qc := 0
 var ph := 0.25
 var was_night := false
 var boss_done := false
+var yaw := 0.0
+var zoom := 1.0
+var shake := 0.0
+var foot := 0.0
+var groan := 3.0
 const COL_DAY := Color(0.53, 0.72, 0.91)
 const COL_NIGHT := Color(0.07, 0.1, 0.22)
+const COL_BLOOD := Color(0.32, 0.04, 0.06)
 
 func _ready() -> void:
+    Fx.root = self
+    sfx = Sfx.new()
+    add_child(sfx)
     var we := WorldEnvironment.new()
     env = Environment.new()
     sky_mat = ProceduralSkyMaterial.new()
@@ -68,13 +79,30 @@ func _ready() -> void:
     add_child(hud)
     hud.picked.connect(_on_pick)
     hud.fire_pressed.connect(_build_fire)
-    player.hurt.connect(hud.flash)
+    hud.wall_pressed.connect(_build_wall)
+    hud.zoom.connect(func(d: int) -> void: zoom = clampf(zoom - d * 0.15, 0.7, 1.7))
+    player.hurt.connect(_on_hurt)
+    player.shake.connect(func(a: float) -> void: shake = maxf(shake, a))
+    world.message.connect(hud.banner)
+    world.wall_broken.connect(_on_wall_broken)
+
+func _on_hurt() -> void:
+    hud.flash()
+    shake = maxf(shake, 0.8)
+    Sfx.p("impact_punch_heavy_002", -2.0)
+
+func _on_wall_broken(pos: Vector3) -> void:
+    Sfx.p("impact_wood_heavy_004")
+    Fx.burst(pos, Color(0.55, 0.38, 0.2), 14, 4.0, 0.6)
 
 func _dir() -> Vector2:
     var d := hud.move
     if d.length() < 0.05:
         d = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-    return d
+    return Vector2(d.x * cos(yaw) + d.y * sin(yaw), -d.x * sin(yaw) + d.y * cos(yaw))
+
+func _screen(off: Vector3) -> Vector2:
+    return Vector2(off.x * cos(yaw) - off.z * sin(yaw), off.x * sin(yaw) + off.z * cos(yaw))
 
 func _quality(dt: float) -> void:
     qt += dt
@@ -110,6 +138,7 @@ func _on_pick(i: int) -> void:
         4:
             player.wood += 6
             player.stone += 4
+    Sfx.p("book_flip_1")
     hud.hide_pick()
 
 func _dawn() -> void:
@@ -118,6 +147,7 @@ func _dawn() -> void:
     for z in zombies:
         z.queue_free()
     zombies.clear()
+    Sfx.p("door_open_1")
     var ids := [0, 1, 2, 3, 4]
     ids.shuffle()
     offered = ids.slice(0, 3)
@@ -160,8 +190,24 @@ func _build_fire() -> void:
     f.add_child(m)
     f.add_child(l)
     add_child(f)
+    Fx.flame(f)
     fires.append(f)
+    Sfx.p("metal_pot_1")
     hud.banner("Ateş kuruldu: yakınında iyileşirsin, zombiler yanar")
+
+func _build_wall() -> void:
+    if over or hud.blocked:
+        return
+    if player.wood < 4:
+        hud.banner("Barikat için 4 odun lazım")
+        return
+    player.wood -= 4
+    var fwd := Vector3(sin(player.face), 0.0, cos(player.face))
+    var pos := player.position + fwd * 2.4
+    pos.y = World.height(pos.x, pos.z)
+    world.add_wall(pos, player.face)
+    Sfx.p("impact_wood_heavy_000")
+    Fx.burst(pos + Vector3(0, 0.6, 0), Color(0.55, 0.38, 0.2), 8, 3.0, 0.5)
 
 func _kind() -> String:
     var r := randf()
@@ -184,9 +230,15 @@ func _spawn(k: String) -> void:
 func _process(dt: float) -> void:
     dt = minf(dt, 0.05)
     _quality(dt)
+    if Input.is_key_pressed(KEY_Q):
+        yaw -= dt * 1.6
+    if Input.is_key_pressed(KEY_E):
+        yaw += dt * 1.6
+    yaw -= hud.cam_delta * 0.006
+    hud.cam_delta = 0.0
     if over or hud.blocked:
         return
-    t += dt / 110.0
+    t += dt / DAY_LEN
     ph = fmod(t, 1.0)
     var sh := sin((ph - 0.25) * TAU)
     var k := clampf((sh + 0.25) / 0.6, 0.0, 1.0)
@@ -196,23 +248,41 @@ func _process(dt: float) -> void:
         return
     prev = ph
     var night := sh < 0.0
+    var blood := night and day % 7 == 0
     if night and not was_night:
-        hud.banner("Gece geliyor! Zombiler yaklaşıyor")
+        if blood:
+            hud.banner("KAN AYI! Büyük sürü geliyor, barikatlarını hazırla")
+            Sfx.p("impact_bell_heavy_000", 0.0, 0.7)
+        else:
+            hud.banner("Gece geliyor! Zombiler yaklaşıyor")
+            Sfx.p("impact_bell_heavy_000", -2.0)
     elif was_night and not night:
-        hud.banner("Gün %d başladı" % day)
+        hud.banner("Gün %d başladı: loot topla, barikat kur" % day)
     was_night = night
-    player.step(dt, _dir(), world)
+    var mv := _dir()
+    player.step(dt, mv, world)
+    if mv.length() > 0.05:
+        foot -= dt
+        if foot <= 0.0:
+            Sfx.p("footstep_grass_00%d" % randi_range(0, 1), -10.0)
+            foot = 0.36
     if hud.holding or Input.is_key_pressed(KEY_SPACE):
         player.attack(world, zombies)
     if night:
-        if day % 3 == 0 and not boss_done:
+        if (day % 3 == 0 or blood) and not boss_done:
             boss_done = true
-            _spawn("dev")
+            for i in (3 if blood else 1):
+                _spawn("dev")
             hud.banner("Dev geliyor!")
         sp -= dt
-        if sp <= 0.0 and zombies.size() < mini(5 + day * 2, 22):
+        var cap := mini(5 + day * 2, 22) + (10 if blood else 0)
+        if sp <= 0.0 and zombies.size() < cap:
             _spawn(_kind())
-            sp = maxf(0.6, 2.2 - day * 0.15)
+            sp = maxf(0.35 if blood else 0.6, (1.2 if blood else 2.2) - day * 0.1)
+        groan -= dt
+        if groan <= 0.0 and zombies.size() > 0:
+            Sfx.p("creak_1", -4.0, randf_range(0.4, 0.6))
+            groan = randf_range(3.0, 6.0)
     elif zombies.size() > 0:
         for z in zombies:
             z.queue_free()
@@ -220,11 +290,13 @@ func _process(dt: float) -> void:
     var alive: Array = []
     for z in zombies:
         if z.hp <= 0.0:
+            Fx.burst(z.position + Vector3(0, 1.0, 0), Color(0.4, 0.8, 0.3), 12, 3.5, 0.6)
+            Sfx.p("impact_soft_heavy_001", -2.0, 0.7)
             z.queue_free()
             kills += 1
             player.wood += 1
         else:
-            z.step(dt, player, day)
+            z.step(dt, player, day, world)
             alive.append(z)
     zombies = alive
     for f in fires:
@@ -238,32 +310,46 @@ func _process(dt: float) -> void:
         over = true
         hud.show_over(day, kills)
     var col := COL_NIGHT.lerp(COL_DAY, k)
+    if blood:
+        col = COL_BLOOD.lerp(COL_DAY, k)
     sky_mat.sky_top_color = col
     sky_mat.sky_horizon_color = col.lerp(Color(1, 0.8, 0.6), 0.25 * k)
     sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
     sky_mat.ground_bottom_color = col * 0.5
     env.fog_light_color = col
     env.fog_density = 0.014 - k * 0.004
-    env.ambient_light_color = Color(0.32, 0.4, 0.65).lerp(Color(1, 1, 1), k)
+    env.ambient_light_color = (Color(0.5, 0.25, 0.3) if blood else Color(0.32, 0.4, 0.65)).lerp(Color(1, 1, 1), k)
     env.ambient_light_energy = 0.6 + k * 0.4
     sun.light_energy = 0.05 + k * 1.3
+    moon.light_color = Color(1.0, 0.35, 0.3) if blood else Color(0.55, 0.65, 1.0)
     moon.light_energy = (1.0 - k) * 0.5
     player.torch.light_energy = (1.0 - k) * 2.2
+    sfx.set_drone(lerpf(-80.0, -16.0 if blood else -24.0, 1.0 - k) if night else -80.0)
     var p := player.position
     var s := Vector3(cos(ph * TAU) * 0.7, 0.3 + maxf(0.0, sh), 0.4).normalized()
     sun.look_at_from_position(p + s * 50.0, p, Vector3.UP)
     moon.look_at_from_position(p + Vector3(-20, 40, 10), p, Vector3.UP)
-    var target := p + Vector3(0, 11, 9.5)
+    var target := p + Vector3(sin(yaw) * 9.5 * zoom, 11.0 * zoom, cos(yaw) * 9.5 * zoom)
     cam.position = cam.position.lerp(target, 0.18) if cam.position.length() > 0.0 else target
+    shake = maxf(0.0, shake - dt * 3.0)
+    cam.position += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * shake * 0.15
     cam.look_at(p + Vector3(0, 1.2, 0), Vector3.UP)
     var arr: Array = []
-    if night:
-        var near: Array = []
-        for z in zombies:
-            var d: Vector3 = z.position - p
-            if Vector2(d.x, d.z).length() > 14.0:
-                near.append(Vector2(d.x, d.z))
-        near.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length() < b.length())
-        arr = near.slice(0, 6)
-    hud.set_arrows(arr)
-    hud.set_stats(player, day, ph, night)
+    var pts: Array = []
+    for z in zombies:
+        var o := _screen(z.position - p)
+        pts.append([o, Color(1.0, 0.2, 0.2)])
+        if night and o.length() > 14.0:
+            arr.append(o)
+    arr.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length() < b.length())
+    for ob in world.objs:
+        if ob["type"] == "l":
+            pts.append([_screen(Vector3(float(ob["x"]) - p.x, 0.0, float(ob["z"]) - p.z)), Color(1.0, 0.85, 0.2)])
+    for f in fires:
+        pts.append([_screen((f as Node3D).position - p), Color(1.0, 0.5, 0.1)])
+    for wl in world.walls:
+        pts.append([_screen(Vector3(float(wl["x"]) - p.x, 0.0, float(wl["z"]) - p.z)), Color(0.7, 0.7, 0.7)])
+    hud.mini.set_points(pts)
+    hud.set_arrows(arr.slice(0, 6))
+    var extra := "KAN AYI gecesi!" if blood else ("Kan ayına %d gün" % (7 - day % 7))
+    hud.set_stats(player, day, ph, night, extra)

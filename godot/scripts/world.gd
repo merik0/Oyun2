@@ -6,7 +6,13 @@ const BUSHES := ["bush001", "bush002"]
 const CLIFFS := ["cliff001", "cliff002", "cliff003"]
 const FAR := ["mountain001", "mountain002", "mountain003", "mountainfar001", "mountainfar002", "mountainfar003"]
 const GRASS := ["grass001", "grass002", "grass003", "reed001", "reed002"]
+signal message(text: String)
+signal wall_broken(pos: Vector3)
+const LOOT := ["chest", "crates_stacked", "box_large", "barrel_large", "box_small"]
+const DECOR := ["pillar", "table_medium", "barrier_half", "barrier", "torch_lit"]
+const LOOT_H := {"chest": 1.0, "crates_stacked": 1.6, "box_large": 1.0, "barrel_large": 1.2, "box_small": 0.7}
 var objs: Array = []
+var walls: Array = []
 var nz := FastNoiseLite.new()
 var nz2 := FastNoiseLite.new()
 
@@ -31,6 +37,7 @@ func _ready() -> void:
         n.position = Vector3(cos(a) * d, -6.0, sin(a) * d)
         n.rotation.y = randf() * TAU
         add_child(n)
+    _camps()
     for g in GRASS:
         _multi(g, 140, 0.45 if g.begins_with("grass") else 1.2)
 
@@ -105,3 +112,92 @@ func _terrain() -> void:
     m.roughness = 1.0
     mi.material_override = m
     add_child(mi)
+
+func _camps() -> void:
+    for c in 7:
+        var a := randf() * TAU
+        var d := randf_range(35.0, 120.0)
+        var cx := cos(a) * d
+        var cz := sin(a) * d
+        for i in randi_range(3, 5):
+            _place_loot(LOOT[randi() % 4], cx + randf_range(-6.0, 6.0), cz + randf_range(-6.0, 6.0))
+        for i in randi_range(3, 5):
+            var x := cx + randf_range(-8.0, 8.0)
+            var z := cz + randf_range(-8.0, 8.0)
+            var n := Props.fit(_inst(DECOR[randi() % DECOR.size()]), randf_range(1.2, 2.6))
+            n.position = Vector3(x, height(x, z), z)
+            n.rotation.y = randf() * TAU
+            add_child(n)
+            objs.append({"n": n, "x": x, "z": z, "type": "c", "hp": 9999, "r": 1.0})
+    for i in 25:
+        _place_loot(LOOT[randi() % LOOT.size()], randf_range(-140.0, 140.0), randf_range(-140.0, 140.0))
+
+func _place_loot(kind: String, x: float, z: float) -> void:
+    if Vector2(x, z).length() < 12.0:
+        return
+    var h: float = LOOT_H[kind]
+    var n := Props.fit(_inst(kind), h)
+    n.position = Vector3(x, height(x, z), z)
+    n.rotation.y = randf() * TAU
+    add_child(n)
+    objs.append({"n": n, "x": x, "z": z, "type": "l", "kind": kind, "hp": 1, "r": 0.8})
+
+func open_loot(o: Dictionary, p: Player) -> void:
+    var w := 0
+    var s := 0
+    var sc := 0
+    var food := false
+    match str(o["kind"]):
+        "chest":
+            w = randi_range(2, 4)
+            sc = randi_range(2, 4)
+            s = randi_range(1, 3)
+            food = randf() < 0.5
+        "crates_stacked":
+            w = randi_range(3, 6)
+            sc = randi_range(0, 2)
+        "box_large":
+            sc = randi_range(1, 3)
+            s = randi_range(0, 2)
+            food = randf() < 0.3
+        "barrel_large":
+            s = randi_range(2, 4)
+            food = randf() < 0.3
+        _:
+            w = randi_range(1, 3)
+            sc = randi_range(0, 1)
+    p.wood += w
+    p.stone += s
+    p.scrap += sc
+    var parts: Array = []
+    if w > 0:
+        parts.append("%d odun" % w)
+    if s > 0:
+        parts.append("%d taş" % s)
+    if sc > 0:
+        parts.append("%d hurda" % sc)
+    if food:
+        p.hp = minf(p.max_hp, p.hp + 20.0)
+        parts.append("konserve +20 can")
+    if parts.is_empty():
+        parts.append("boş çıktı")
+    message.emit("Loot: " + ", ".join(parts))
+    (o["n"] as Node3D).queue_free()
+    objs.erase(o)
+
+func add_wall(pos: Vector3, yaw: float) -> void:
+    if walls.size() >= 40:
+        var old: Dictionary = walls.pop_front()
+        (old["n"] as Node3D).queue_free()
+    var n := Props.fit(_inst("barrier"), 1.7)
+    n.position = pos
+    n.rotation.y = yaw
+    add_child(n)
+    walls.append({"n": n, "x": pos.x, "z": pos.z, "hp": 30.0, "r": 1.4})
+
+func hurt_wall(b: Dictionary, dmg: float) -> void:
+    b["hp"] = float(b["hp"]) - dmg
+    if float(b["hp"]) <= 0.0 and walls.has(b):
+        (b["n"] as Node3D).queue_free()
+        walls.erase(b)
+        wall_broken.emit(Vector3(float(b["x"]), 0.5, float(b["z"])))

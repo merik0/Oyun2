@@ -2,6 +2,8 @@ class_name Hud extends CanvasLayer
 ## Yatay arayuz: can cubugu, bilgi, sanal joystick, vur dugmesi, guc secimi, oyun sonu.
 signal picked(i: int)
 signal fire_pressed
+signal wall_pressed
+signal zoom(dir: int)
 var move := Vector2.ZERO
 var holding := false
 var blocked := false
@@ -23,6 +25,10 @@ var fire_btn: Panel
 var banner_l: Label
 var arrows: Array = []
 var flash_r: ColorRect
+var wall_btn: Panel
+var mini: Minimap
+var cam_delta := 0.0
+var _cid := -1
 
 func _circle(sz: float, col: Color) -> Panel:
     var p := Panel.new()
@@ -71,7 +77,7 @@ func _ready() -> void:
     root.add_child(hpb)
     info = Label.new()
     info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    info.size = Vector2(320, 60)
+    info.size = Vector2(320, 80)
     root.add_child(info)
     base = _circle(110, Color(1, 1, 1, 0.08))
     base.visible = false
@@ -95,6 +101,24 @@ func _ready() -> void:
     fl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     fire_btn.add_child(fl)
     root.add_child(fire_btn)
+    wall_btn = _circle(90, Color(0.6, 0.45, 0.25, 0.3))
+    var wl := Label.new()
+    wl.text = "Barikat"
+    wl.set_anchors_preset(Control.PRESET_FULL_RECT)
+    wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    wl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    wall_btn.add_child(wl)
+    root.add_child(wall_btn)
+    mini = Minimap.new()
+    mini.position = Vector2(14, 48)
+    root.add_child(mini)
+    for z in [["+", 1], ["-", -1]]:
+        var zb := Button.new()
+        zb.text = z[0]
+        zb.custom_minimum_size = Vector2(52, 52)
+        zb.name = "zoom" + str(z[1])
+        zb.pressed.connect(func(): zoom.emit(int(z[1])))
+        root.add_child(zb)
     banner_l = Label.new()
     banner_l.size = Vector2(600, 40)
     banner_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -111,7 +135,7 @@ func _ready() -> void:
         root.add_child(a)
         arrows.append(a)
     hint = Label.new()
-    hint.text = "Sol tarafi surukle: yuru. Vur: agac, tas ve zombilere. Geceleri zombiler gelir."
+    hint.text = "Sol: yuru. Sag bos alani surukle: kamera. Vur: agac, tas, sandik ve zombiler. Gunduz loot topla, barikat kur, gece savun."
     hint.position = Vector2(300, 670)
     root.add_child(hint)
     get_tree().create_timer(9.0).timeout.connect(hint.hide)
@@ -138,6 +162,9 @@ func _process(_dt: float) -> void:
     atk.position = Vector2(sz.x - 170, sz.y - 170)
     info.position = Vector2(sz.x - 344, 12)
     fire_btn.position = Vector2(sz.x - 290, sz.y - 120)
+    wall_btn.position = Vector2(sz.x - 290, sz.y - 225)
+    (root.get_node("zoom1") as Button).position = Vector2(sz.x - 126, 78)
+    (root.get_node("zoom-1") as Button).position = Vector2(sz.x - 68, 78)
     banner_l.position = Vector2(sz.x / 2.0 - 300.0, 80)
     hint.position = Vector2(sz.x / 2.0 - 260, sz.y - 40)
 
@@ -150,9 +177,13 @@ func _input(e: InputEvent) -> void:
         if t.pressed:
             if t.position.distance_to(fire_btn.position + Vector2(45, 45)) < 70.0:
                 fire_pressed.emit()
+            elif t.position.distance_to(wall_btn.position + Vector2(45, 45)) < 70.0:
+                wall_pressed.emit()
             elif t.position.distance_to(atk.position + Vector2(60, 60)) < 90.0:
                 _aid = t.index
                 holding = true
+            elif t.position.x >= sz.x * 0.5 and _cid == -1 and t.position.y > 140.0:
+                _cid = t.index
             elif t.position.x < sz.x * 0.5 and _jid == -1:
                 _jid = t.index
                 _jo = t.position
@@ -163,19 +194,23 @@ func _input(e: InputEvent) -> void:
             if t.index == _aid:
                 _aid = -1
                 holding = false
+            if t.index == _cid:
+                _cid = -1
             if t.index == _jid:
                 _jid = -1
                 move = Vector2.ZERO
                 base.visible = false
+    elif e is InputEventScreenDrag and (e as InputEventScreenDrag).index == _cid:
+        cam_delta += (e as InputEventScreenDrag).relative.x
     elif e is InputEventScreenDrag and (e as InputEventScreenDrag).index == _jid:
         var d := ((e as InputEventScreenDrag).position - _jo).limit_length(46.0)
         move = d / 46.0
         knob.position = Vector2(35, 35) + d
 
-func set_stats(p: Player, day: int, ph: float, night: bool) -> void:
+func set_stats(p: Player, day: int, ph: float, night: bool, extra: String) -> void:
     hpb.max_value = p.max_hp
     hpb.value = p.hp
-    info.text = "Gun %d - %02d:00%s\nOdun %d - Tas %d - Can %d" % [day, int(ph * 24.0), " (gece)" if night else "", p.wood, p.stone, int(ceil(p.hp))]
+    info.text = "Gun %d - %02d:00%s\nOdun %d - Tas %d - Hurda %d\n%s" % [day, int(ph * 24.0), " (gece)" if night else "", p.wood, p.stone, p.scrap, extra]
 
 func show_pick(day: int, opts: Array) -> void:
     for c in pbox.get_children():

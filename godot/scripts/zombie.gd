@@ -1,5 +1,5 @@
 class_name Zombie extends Node3D
-## Dusman: zombi, kosucu, dev (boss) ve yarasa. Hepsi geceleri kirmizi parlar.
+## Dusman: zombi, kosucu, dev (boss) ve yarasa. Hepsi geceleri kirmizi parlar. Barikatlari kemirir.
 const KINDS := {
     "zombi": {"model": "zombie", "h": 1.8, "spd": 1.0, "hp": 1.0, "dmg": 1.0, "move": "walk", "atk": "punch", "glow": Color(0.9, 0.15, 0.1), "fly": 0.0},
     "kosucu": {"model": "minion-c01", "h": 1.5, "spd": 1.8, "hp": 0.6, "dmg": 0.8, "move": "movement", "atk": "movement", "glow": Color(1.0, 0.45, 0.05), "fly": 0.0},
@@ -9,6 +9,7 @@ const KINDS := {
 var kind := "zombi"
 var hp := 3.0
 var cd := 0.0
+var wt := 0.0
 var anim: AnimationPlayer
 var cur := ""
 var mv := ""
@@ -37,19 +38,40 @@ func play(n: String) -> void:
     cur = n
     anim.play(n, 0.2)
 
-func step(dt: float, p: Player, day: int) -> void:
+func step(dt: float, p: Player, day: int, w: World) -> void:
     tt += dt
+    wt -= dt
     var d := p.position - position
     d.y = 0.0
+    var dm := float(info["dmg"])
     var sp := minf(1.8 + day * 0.2, 4.2) * float(info["spd"])
+    var blocked := false
     if d.length() > 1.4:
         position += d.normalized() * sp * dt
+    for b in w.walls:
+        var dx: float = position.x - float(b["x"])
+        var dz: float = position.z - float(b["z"])
+        var dd := sqrt(dx * dx + dz * dz)
+        var m: float = float(b["r"]) + 0.5
+        if dd < m and float(info["fly"]) == 0.0:
+            blocked = true
+            if dd > 0.0:
+                position.x = float(b["x"]) + dx / dd * m
+                position.z = float(b["z"]) + dz / dd * m
+            if wt <= 0.0:
+                Sfx.p("impact_plank_medium_000", -8.0)
+                wt = 0.6
+            w.hurt_wall(b, 5.0 * dm * dt)
+            break
+    if blocked:
+        play(at)
+    elif d.length() > 1.4:
         play(mv)
     else:
         play(at)
         cd -= dt
         if cd <= 0.0:
-            p.damage((7.0 + day) * float(info["dmg"]))
+            p.damage((7.0 + day) * dm)
             cd = 1.0
     position.y = World.height(position.x, position.z) + float(info["fly"]) * (1.0 + 0.15 * sin(tt * 5.0))
     rotation.y = atan2(d.x, d.z)
