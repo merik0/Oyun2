@@ -3,4 +3,4 @@ Yatay ekranlı 3D hayatta kalma (7 Days to Die esinli, Godot 4.7, GDScript). mai
 
 Döngü: gündüz loot topla (sandık, kasa, varil, yarık kampları), ağaç/taş kes, barikat ve ateş kur. Gece zombi, koşucu, yarasa ve dev sürüsünden korun. 7. gece Kan Ayı: dev sürü.
 
-Özellikler: renkli tepeli arazi, çeşitli doƒüa, gün/gece (ay ışığı, meşale), 4 düşman türü, zombilerin barikat kırması, ses efektleri ve gece uğultusu, parçacık efektleri, kamera döndürme ve yakınlaştırma, radar, yön okları, otomatik kalite ayarı.
+Özellikler: renkli tepeli arazi, çeşitli doğa, gün/gece (ay ışığı, meşale), 4 düşman türü, zombilerin barikat kırması, ses efektleri ve gece uğultusu, parçacık efektleri, kamera döndürme ve yakınlaştırma, radar, yön okları, otomatik kalite ayarı.
