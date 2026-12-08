@@ -1,34 +1,53 @@
 class_name Hud extends CanvasLayer
-## Yatay arayuz: can cubugu, bilgi, sanal joystick, vur dugmesi, guc secimi, oyun sonu.
+## 7 Days to Die tarzi yatay arayuz: durum cubuklari, kisayol cubugu, pusula, nisangah, canta ve uretim ekrani.
 signal picked(i: int)
-signal fire_pressed
-signal wall_pressed
-signal zoom(dir: int)
+signal slot_pressed(i: int)
+signal craft(id: String)
+signal bag_pressed
+signal toggle_cam
+const SLOTS := ["delapouite_sharp-axe", "carl-olsen_crossbow", "delapouite_canned-fish", "delapouite_water-flask", "lorc_bandage-roll", "delapouite_barricade", "lorc_campfire"]
+const SLOT_NAMES := ["Balta", "Yay", "Konserve", "Su", "Bandaj", "Barikat", "Ateş"]
+const BAR_ICONS := ["sbed_health-normal", "lorc_sprint", "delapouite_steak", "sbed_water-drop"]
+const BAR_COLS := [Color(0.8, 0.15, 0.15), Color(0.9, 0.8, 0.2), Color(0.9, 0.5, 0.15), Color(0.25, 0.55, 0.95)]
 var move := Vector2.ZERO
 var holding := false
 var blocked := false
+var cam_delta := Vector2.ZERO
 var _jid := -1
 var _aid := -1
+var _cid := -1
 var _jo := Vector2.ZERO
-var hpb: ProgressBar
+var root: Control
+var bars: Array = []
+var bar_rows: Array = []
+var slots: Array = []
+var slot_counts: Array = []
 var info: Label
+var res: Label
 var base: Panel
 var knob: Panel
 var atk: Panel
+var atk_l: Label
 var hint: Label
+var compass: Compass
+var mini: Minimap
+var cross: Label
+var prompt: Label
+var banner_l: Label
+var flash_r: ColorRect
+var bag_b: Button
+var cam_b: Button
+var arrows: Array = []
 var pick: Control
 var pbox: VBoxContainer
+var craft_ov: Control
+var cbox: VBoxContainer
 var over: Control
 var osum: Label
-var root: Control
-var fire_btn: Panel
-var banner_l: Label
-var arrows: Array = []
-var flash_r: ColorRect
-var wall_btn: Panel
-var mini: Minimap
-var cam_delta := 0.0
-var _cid := -1
+
+func _icon(n: String) -> Texture2D:
+    var p := "res://assets/icons/%s.svg" % n
+    return load(p) as Texture2D if ResourceLoader.exists(p) else null
 
 func _circle(sz: float, col: Color) -> Panel:
     var p := Panel.new()
@@ -42,43 +61,114 @@ func _circle(sz: float, col: Color) -> Panel:
     p.add_theme_stylebox_override("panel", s)
     return p
 
+func _box(col: Color, border: Color, bw := 2) -> StyleBoxFlat:
+    var s := StyleBoxFlat.new()
+    s.bg_color = col
+    s.border_color = border
+    s.set_border_width_all(bw)
+    s.set_corner_radius_all(4)
+    return s
+
 func _overlay() -> Control:
     var c := Control.new()
     c.set_anchors_preset(Control.PRESET_FULL_RECT)
     var bg := ColorRect.new()
-    bg.color = Color(0.02, 0.03, 0.05, 0.85)
+    bg.color = Color(0.02, 0.03, 0.05, 0.88)
     bg.set_anchors_preset(Control.PRESET_FULL_RECT)
     c.add_child(bg)
     var cc := CenterContainer.new()
     cc.set_anchors_preset(Control.PRESET_FULL_RECT)
     c.add_child(cc)
     var vb := VBoxContainer.new()
-    vb.add_theme_constant_override("separation", 12)
+    vb.add_theme_constant_override("separation", 8)
     cc.add_child(vb)
     c.visible = false
     root.add_child(c)
     return c
+
+func _lbl(t: String, size := 22, col := Color.WHITE) -> Label:
+    var l := Label.new()
+    l.text = t
+    l.add_theme_font_size_override("font_size", size)
+    l.add_theme_color_override("font_color", col)
+    l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+    l.add_theme_constant_override("outline_size", 4)
+    l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return l
 
 func _ready() -> void:
     root = Control.new()
     root.set_anchors_preset(Control.PRESET_FULL_RECT)
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
+    var th := Theme.new()
+    var fp := "res://assets/fonts/BebasNeue-Regular.ttf"
+    if ResourceLoader.exists(fp):
+        th.default_font = load(fp) as Font
+    th.default_font_size = 24
+    root.theme = th
     flash_r = ColorRect.new()
     flash_r.color = Color(0.8, 0.05, 0.05, 0.0)
     flash_r.set_anchors_preset(Control.PRESET_FULL_RECT)
     flash_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
     root.add_child(flash_r)
-    hpb = ProgressBar.new()
-    hpb.position = Vector2(24, 16)
-    hpb.size = Vector2(240, 20)
-    hpb.show_percentage = false
-    hpb.max_value = 100
-    root.add_child(hpb)
-    info = Label.new()
-    info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    info.size = Vector2(320, 80)
+    compass = Compass.new()
+    root.add_child(compass)
+    info = _lbl("", 22)
+    info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    info.size = Vector2(520, 30)
     root.add_child(info)
+    res = _lbl("", 20, Color(0.9, 0.9, 0.7))
+    res.size = Vector2(300, 60)
+    root.add_child(res)
+    mini = Minimap.new()
+    root.add_child(mini)
+    for i in 4:
+        var row := Control.new()
+        row.size = Vector2(240, 26)
+        row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        var ic := TextureRect.new()
+        ic.texture = _icon(BAR_ICONS[i])
+        ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        ic.size = Vector2(26, 26)
+        ic.modulate = BAR_COLS[i]
+        ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        row.add_child(ic)
+        var pb := ProgressBar.new()
+        pb.position = Vector2(32, 5)
+        pb.size = Vector2(200, 16)
+        pb.show_percentage = false
+        pb.max_value = 100
+        pb.add_theme_stylebox_override("background", _box(Color(0, 0, 0, 0.55), Color(1, 1, 1, 0.25), 1))
+        pb.add_theme_stylebox_override("fill", _box(BAR_COLS[i], BAR_COLS[i], 0))
+        pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        row.add_child(pb)
+        root.add_child(row)
+        bar_rows.append(row)
+        bars.append(pb)
+    for i in 7:
+        var p := Panel.new()
+        p.size = Vector2(74, 74)
+        p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        p.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.55), Color(1, 1, 1, 0.3)))
+        var ic := TextureRect.new()
+        ic.texture = _icon(SLOTS[i])
+        ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        ic.position = Vector2(6, 6)
+        ic.size = Vector2(62, 62)
+        ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        p.add_child(ic)
+        var k := _lbl(str(i + 1), 16, Color(1, 1, 1, 0.7))
+        k.position = Vector2(5, 0)
+        p.add_child(k)
+        var c := _lbl("", 22, Color(1, 0.95, 0.6))
+        c.position = Vector2(40, 46)
+        p.add_child(c)
+        root.add_child(p)
+        slots.append(p)
+        slot_counts.append(c)
     base = _circle(110, Color(1, 1, 1, 0.08))
     base.visible = false
     knob = _circle(40, Color(1, 1, 1, 0.4))
@@ -86,87 +176,79 @@ func _ready() -> void:
     base.add_child(knob)
     root.add_child(base)
     atk = _circle(120, Color(0.9, 0.7, 0.3, 0.25))
-    var l := Label.new()
-    l.text = "Vur"
-    l.set_anchors_preset(Control.PRESET_FULL_RECT)
-    l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    atk.add_child(l)
+    atk_l = _lbl("Vur", 28)
+    atk_l.set_anchors_preset(Control.PRESET_FULL_RECT)
+    atk_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    atk_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    atk.add_child(atk_l)
     root.add_child(atk)
-    fire_btn = _circle(90, Color(1.0, 0.45, 0.1, 0.25))
-    var fl := Label.new()
-    fl.text = "Ateş"
-    fl.set_anchors_preset(Control.PRESET_FULL_RECT)
-    fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    fl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    fire_btn.add_child(fl)
-    root.add_child(fire_btn)
-    wall_btn = _circle(90, Color(0.6, 0.45, 0.25, 0.3))
-    var wl := Label.new()
-    wl.text = "Barikat"
-    wl.set_anchors_preset(Control.PRESET_FULL_RECT)
-    wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    wl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    wall_btn.add_child(wl)
-    root.add_child(wall_btn)
-    mini = Minimap.new()
-    mini.position = Vector2(14, 48)
-    root.add_child(mini)
-    for z in [["+", 1], ["-", -1]]:
-        var zb := Button.new()
-        zb.text = z[0]
-        zb.custom_minimum_size = Vector2(52, 52)
-        zb.name = "zoom" + str(z[1])
-        zb.pressed.connect(func(): zoom.emit(int(z[1])))
-        root.add_child(zb)
-    banner_l = Label.new()
-    banner_l.size = Vector2(600, 40)
+    bag_b = Button.new()
+    bag_b.text = "Çanta"
+    bag_b.custom_minimum_size = Vector2(120, 46)
+    bag_b.size = Vector2(120, 46)
+    bag_b.pressed.connect(func(): bag_pressed.emit())
+    root.add_child(bag_b)
+    cam_b = Button.new()
+    cam_b.text = "Bakış"
+    cam_b.custom_minimum_size = Vector2(120, 46)
+    cam_b.size = Vector2(120, 46)
+    cam_b.pressed.connect(func(): toggle_cam.emit())
+    root.add_child(cam_b)
+    cross = _lbl("+", 40)
+    cross.size = Vector2(40, 50)
+    root.add_child(cross)
+    prompt = _lbl("", 26, Color(1, 0.95, 0.6))
+    prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    prompt.size = Vector2(500, 34)
+    root.add_child(prompt)
+    banner_l = _lbl("", 30)
+    banner_l.size = Vector2(900, 40)
     banner_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    banner_l.add_theme_font_size_override("font_size", 26)
     banner_l.modulate.a = 0.0
     root.add_child(banner_l)
     for i in 6:
-        var a := Label.new()
-        a.text = "▲"
+        var a := _lbl("▲", 26, Color(1.0, 0.25, 0.2))
         a.pivot_offset = Vector2(10, 14)
-        a.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2))
-        a.add_theme_font_size_override("font_size", 22)
         a.visible = false
         root.add_child(a)
         arrows.append(a)
-    hint = Label.new()
-    hint.text = "Sol: yuru. Sag bos alani surukle: kamera. Vur: agac, tas, sandik ve zombiler. Gunduz loot topla, barikat kur, gece savun."
-    hint.position = Vector2(300, 670)
+    hint = _lbl("Sol: yürü. Sağ boş alan: bak. Vur: ağaç, taş, sandık, zombi. Alt çubuk: eşya, barikat, ateş. Çanta: üretim.", 20, Color(1, 1, 1, 0.85))
+    hint.size = Vector2(900, 30)
+    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     root.add_child(hint)
-    get_tree().create_timer(9.0).timeout.connect(hint.hide)
+    get_tree().create_timer(12.0).timeout.connect(hint.hide)
     pick = _overlay()
     pbox = pick.get_child(1).get_child(0) as VBoxContainer
+    craft_ov = _overlay()
+    cbox = craft_ov.get_child(1).get_child(0) as VBoxContainer
     over = _overlay()
     var ob := over.get_child(1).get_child(0) as VBoxContainer
-    var ot := Label.new()
-    ot.text = "Gece seni yendi"
-    ot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    ot.add_theme_font_size_override("font_size", 32)
-    ob.add_child(ot)
-    osum = Label.new()
-    osum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    ob.add_child(_lbl("Hayatta kalamadın", 36))
+    osum = _lbl("", 26)
     ob.add_child(osum)
     var rb := Button.new()
-    rb.text = "Yeni dunya"
+    rb.text = "Yeni dünya"
     rb.custom_minimum_size = Vector2(320, 64)
     rb.pressed.connect(func(): get_tree().reload_current_scene())
     ob.add_child(rb)
 
 func _process(_dt: float) -> void:
     var sz := get_viewport().get_visible_rect().size
-    atk.position = Vector2(sz.x - 170, sz.y - 170)
-    info.position = Vector2(sz.x - 344, 12)
-    fire_btn.position = Vector2(sz.x - 290, sz.y - 120)
-    wall_btn.position = Vector2(sz.x - 290, sz.y - 225)
-    (root.get_node("zoom1") as Button).position = Vector2(sz.x - 126, 78)
-    (root.get_node("zoom-1") as Button).position = Vector2(sz.x - 68, 78)
-    banner_l.position = Vector2(sz.x / 2.0 - 300.0, 80)
-    hint.position = Vector2(sz.x / 2.0 - 260, sz.y - 40)
+    compass.position = Vector2(sz.x / 2.0 - 260.0, 6.0)
+    info.position = Vector2(sz.x / 2.0 - 260.0, 42.0)
+    mini.position = Vector2(14.0, 14.0)
+    res.position = Vector2(14.0, 160.0)
+    for i in 4:
+        (bar_rows[i] as Control).position = Vector2(20.0, sz.y - 128.0 + i * 30.0)
+    for i in 7:
+        (slots[i] as Control).position = Vector2(sz.x / 2.0 - 280.0 + i * 80.0, sz.y - 86.0)
+    atk.position = Vector2(sz.x - 160.0, sz.y - 190.0)
+    bag_b.position = Vector2(sz.x - 134.0, 12.0)
+    cam_b.position = Vector2(sz.x - 134.0, 64.0)
+    cross.position = sz / 2.0 - Vector2(10.0, 26.0)
+    prompt.position = Vector2(sz.x / 2.0 - 250.0, sz.y / 2.0 + 30.0)
+    banner_l.position = Vector2(sz.x / 2.0 - 450.0, 100.0)
+    hint.position = Vector2(sz.x / 2.0 - 450.0, sz.y - 130.0)
 
 func _input(e: InputEvent) -> void:
     if blocked:
@@ -175,16 +257,16 @@ func _input(e: InputEvent) -> void:
     if e is InputEventScreenTouch:
         var t := e as InputEventScreenTouch
         if t.pressed:
-            if t.position.distance_to(fire_btn.position + Vector2(45, 45)) < 70.0:
-                fire_pressed.emit()
-            elif t.position.distance_to(wall_btn.position + Vector2(45, 45)) < 70.0:
-                wall_pressed.emit()
-            elif t.position.distance_to(atk.position + Vector2(60, 60)) < 90.0:
+            for i in 7:
+                if Rect2((slots[i] as Control).position, Vector2(74, 74)).has_point(t.position):
+                    slot_pressed.emit(i)
+                    return
+            if t.position.distance_to(atk.position + Vector2(60, 60)) < 90.0:
                 _aid = t.index
                 holding = true
-            elif t.position.x >= sz.x * 0.5 and _cid == -1 and t.position.y > 140.0:
+            elif t.position.x >= sz.x * 0.5 and _cid == -1 and t.position.y > 130.0:
                 _cid = t.index
-            elif t.position.x < sz.x * 0.5 and _jid == -1:
+            elif t.position.x < sz.x * 0.5 and _jid == -1 and t.position.y > 140.0:
                 _jid = t.index
                 _jo = t.position
                 base.position = t.position - Vector2(55, 55)
@@ -201,29 +283,40 @@ func _input(e: InputEvent) -> void:
                 move = Vector2.ZERO
                 base.visible = false
     elif e is InputEventScreenDrag and (e as InputEventScreenDrag).index == _cid:
-        cam_delta += (e as InputEventScreenDrag).relative.x
+        cam_delta += (e as InputEventScreenDrag).relative
     elif e is InputEventScreenDrag and (e as InputEventScreenDrag).index == _jid:
         var d := ((e as InputEventScreenDrag).position - _jo).limit_length(46.0)
         move = d / 46.0
         knob.position = Vector2(35, 35) + d
 
 func set_stats(p: Player, day: int, ph: float, night: bool, extra: String) -> void:
-    hpb.max_value = p.max_hp
-    hpb.value = p.hp
-    info.text = "Gun %d - %02d:00%s\nOdun %d - Tas %d - Hurda %d\n%s" % [day, int(ph * 24.0), " (gece)" if night else "", p.wood, p.stone, p.scrap, extra]
+    (bars[0] as ProgressBar).max_value = p.max_hp
+    (bars[0] as ProgressBar).value = p.hp
+    (bars[1] as ProgressBar).value = p.stamina
+    (bars[2] as ProgressBar).value = p.food
+    (bars[3] as ProgressBar).value = p.water
+    info.text = "GÜN %d  %02d:00%s   %s" % [day, int(ph * 24.0), " (GECE)" if night else "", extra]
+    res.text = "Odun %d   Taş %d   Hurda %d\n%s   Zırh %d%%" % [p.wood, p.stone, p.scrap, Player.TOOLS[p.tool_tier], int(p.armor * 15)]
+    atk_l.text = "Ateş" if p.sel == 1 else "Vur"
+    cross.visible = p.fps
+
+func set_hotbar(vals: Array, sel: int) -> void:
+    for i in 7:
+        (slot_counts[i] as Label).text = str(vals[i])
+        var border := Color(1.0, 0.8, 0.2) if i == sel else Color(1, 1, 1, 0.3)
+        (slots[i] as Panel).add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.55), border, 3 if i == sel else 2))
+
+func set_prompt(t: String) -> void:
+    prompt.text = t
 
 func show_pick(day: int, opts: Array) -> void:
     for c in pbox.get_children():
         c.queue_free()
-    var tl := Label.new()
-    tl.text = "Gun %d: bir guc sec" % day
-    tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    tl.add_theme_font_size_override("font_size", 28)
-    pbox.add_child(tl)
+    pbox.add_child(_lbl("Gün %d: bir beceri seç" % day, 32))
     for i in opts.size():
         var b := Button.new()
         b.text = opts[i]
-        b.custom_minimum_size = Vector2(420, 64)
+        b.custom_minimum_size = Vector2(460, 64)
         b.pressed.connect(func(): picked.emit(i))
         pbox.add_child(b)
     pick.visible = true
@@ -235,8 +328,35 @@ func hide_pick() -> void:
     pick.visible = false
     blocked = false
 
+func show_craft(title: String, recipes: Array) -> void:
+    for c in cbox.get_children():
+        c.queue_free()
+    cbox.add_child(_lbl("ÇANTA VE ÜRETİM", 34, Color(1, 0.85, 0.3)))
+    cbox.add_child(_lbl(title, 22, Color(0.9, 0.9, 0.7)))
+    for r in recipes:
+        var b := Button.new()
+        b.text = str(r["text"])
+        b.disabled = not bool(r["ok"])
+        b.custom_minimum_size = Vector2(560, 50)
+        var id := str(r["id"])
+        b.pressed.connect(func(): craft.emit(id))
+        cbox.add_child(b)
+    var cl := Button.new()
+    cl.text = "Kapat"
+    cl.custom_minimum_size = Vector2(560, 50)
+    cl.pressed.connect(hide_craft)
+    cbox.add_child(cl)
+    craft_ov.visible = true
+    blocked = true
+    move = Vector2.ZERO
+    holding = false
+
+func hide_craft() -> void:
+    craft_ov.visible = false
+    blocked = false
+
 func show_over(day: int, kills: int) -> void:
-    osum.text = "Gun %d - %d zombi" % [day, kills]
+    osum.text = "Gün %d - %d zombi öldürdün" % [day, kills]
     over.visible = true
     blocked = true
 

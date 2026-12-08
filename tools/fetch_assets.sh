@@ -26,7 +26,42 @@ for n in chest crates_stacked box_large box_small barrel_large barrier barrier_h
 done
 clone Boyquotes/kenney-impact-sounds-for-godot ki
 clone Boyquotes/kenney-rpg-audio-for-godot kr
-for n in impact_wood_medium_000 impact_wood_heavy_000 impact_wood_heavy_004 impact_plank_medium_000 impact_mining_000 impact_punch_medium_002 impact_punch_heavy_002 impact_soft_heavy_001 footstep_grass_000 footstep_grass_001 impact_bell_heavy_000 chop knife_slice handle_coins metal_latch creak_1 book_flip_1 metal_pot_1 door_open_1; do
+for n in impact_wood_medium_000 impact_wood_heavy_000 impact_wood_heavy_004 impact_plank_medium_000 impact_mining_000 drop_leather impact_punch_medium_002 impact_punch_heavy_002 impact_soft_heavy_001 footstep_grass_000 footstep_grass_001 impact_bell_heavy_000 chop knife_slice handle_coins metal_latch creak_1 book_flip_1 metal_pot_1 door_open_1; do
   get "$n" "$A/$n.ogg" "$T/ki" "$T/kr"
 done
+
+# .gltf + .bin + doku (KayKit): getg <ad> <hedef_dizin> <kaynak_dizin>
+getg() {
+  f=$(find "$3" -path "*Assets/gltf/$1.gltf" | head -1)
+  test -n "$f" || { echo "EKSIK: $1"; exit 1; }
+  mkdir -p "$2"
+  cp "$f" "${f%.gltf}.bin" "$2/"
+  cp "$(dirname "$f")"/*.png "$2/"
+}
+clone KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0 kc
+for n in building_A building_B building_C building_D building_E building_F building_G building_H car_hatchback car_police car_sedan car_stationwagon car_taxi dumpster firehydrant streetlight trash_A trash_B watertower bench box_A box_B; do
+  getg "$n" "$M/city" "$T/kc"
+done
+clone KayKit-Game-Assets/KayKit-Halloween-Bits-1.0 kh
+for n in tree_dead_large tree_dead_medium tree_dead_small fence fence_broken gravestone lantern_standing; do
+  getg "$n" "$M/hw" "$T/kh"
+done
+for n in axe_1handed crossbow_1handed arrow; do
+  getg "$n" "$M/wp" "$T/kk"
+done
+# arayuz simgeleri (game-icons.net, CC BY 3.0) ve yazi tipi (OFL)
+mkdir -p godot/assets/icons godot/assets/fonts
+for p in delapouite/sharp-axe delapouite/canned-fish delapouite/water-flask lorc/bandage-roll delapouite/barricade lorc/campfire delapouite/wood-pile delapouite/stone-pile lorc/metal-bar sbed/health-normal delapouite/steak lorc/sprint delapouite/shambling-zombie lorc/compass delapouite/backpack delapouite/bow-arrow carl-olsen/crossbow delapouite/plain-arrow sbed/water-drop lorc/hammer-nails; do
+  curl -sSL --fail -o "godot/assets/icons/$(echo "$p" | tr '/' '_').svg" "https://raw.githubusercontent.com/game-icons/icons/master/$p.svg" || { echo "EKSIK SIMGE: $p"; exit 1; }
+done
+curl -sSL --fail -o godot/assets/fonts/BebasNeue-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
+# Poly Haven (CC0) zemin dokusu: sadece derleme sunucusunda erisilebilir. Indirilemezse oyun dokusuz calisir.
+mkdir -p godot/assets/textures
+python3 - <<'PYEOF' || echo "Poly Haven dokusu indirilemedi, atlandi"
+import json, urllib.request
+d = json.load(urllib.request.urlopen("https://api.polyhaven.com/files/aerial_grass_rock", timeout=30))
+for key, name in (("Diffuse", "albedo"), ("nor_gl", "normal")):
+    urllib.request.urlretrieve(d[key]["1k"]["jpg"]["url"], "godot/assets/textures/ground_%s.jpg" % name)
+print("Poly Haven zemin dokusu indirildi")
+PYEOF
 echo "Modeller: $(ls $M | wc -l), sesler: $(ls $A | wc -l)"
