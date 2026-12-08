@@ -7,6 +7,8 @@ const KINDS := {
     "yarasa": {"model": "bat", "h": 0.9, "spd": 1.6, "hp": 0.5, "dmg": 0.6, "move": "clip", "atk": "clip", "glow": Color(0.9, 0.1, 0.2), "fly": 2.0},
 }
 var kind := "zombi"
+var sleep := false
+var night := true
 var hp := 3.0
 var cd := 0.0
 var wt := 0.0
@@ -43,6 +45,12 @@ func step(dt: float, p: Player, day: int, w: World) -> void:
     wt -= dt
     var d := p.position - position
     d.y = 0.0
+    if sleep:
+        if d.length() < 16.0:
+            sleep = false
+        else:
+            position.y = World.height(position.x, position.z)
+            return
     var dm := float(info["dmg"])
     var sp := minf(1.8 + day * 0.2, 4.2) * float(info["spd"])
     var blocked := false

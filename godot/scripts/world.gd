@@ -1,6 +1,7 @@
 class_name World extends Node3D
-## Arazi (renkli, tepeli), cesitli agac/tas/calı, cimen ve uzak daglar.
+## Arazi, cesitli agac/tas/cali, olu agaclar, loot kamplari, yikik kasaba, barikatlar.
 const TREES := ["treehigh001", "treehigh002", "treehigh003", "treemed001", "treemed002", "treemed003", "treelow001", "treelow002", "treelow003", "treelow004"]
+const DEAD := ["hw/tree_dead_large", "hw/tree_dead_medium", "hw/tree_dead_small"]
 const ROCKS := ["rock001", "rock002", "rock003"]
 const BUSHES := ["bush001", "bush002"]
 const CLIFFS := ["cliff001", "cliff002", "cliff003"]
@@ -9,24 +10,32 @@ const GRASS := ["grass001", "grass002", "grass003", "reed001", "reed002"]
 signal message(text: String)
 signal wall_broken(pos: Vector3)
 const LOOT := ["chest", "crates_stacked", "box_large", "barrel_large", "box_small"]
-const DECOR := ["pillar", "table_medium", "barrier_half", "barrier", "torch_lit"]
-const LOOT_H := {"chest": 1.0, "crates_stacked": 1.6, "box_large": 1.0, "barrel_large": 1.2, "box_small": 0.7}
+const DECOR := ["pillar", "table_medium", "barrier_half", "barrier", "torch_lit", "hw/fence", "hw/fence_broken", "hw/gravestone"]
+const CARS := ["city/car_hatchback", "city/car_police", "city/car_sedan", "city/car_stationwagon", "city/car_taxi"]
+const LOOT_H := {"chest": 1.0, "crates_stacked": 1.6, "box_large": 1.0, "barrel_large": 1.2, "box_small": 0.7,
+    "city/dumpster": 1.4, "city/box_A": 1.0, "city/box_B": 1.0}
+static var town := Vector2(9999.0, 9999.0)
 var objs: Array = []
 var walls: Array = []
+var sleepers: Array = []
 var nz := FastNoiseLite.new()
 var nz2 := FastNoiseLite.new()
 
 static func height(x: float, z: float) -> float:
     var h := sin(x * 0.03) * 3.0 + cos(z * 0.027 + 1.0) * 2.5 + sin((x + z) * 0.09) * 0.8 + cos((x - z) * 0.05) * 1.2
-    return h * smoothstep(6.0, 30.0, sqrt(x * x + z * z))
+    var f := smoothstep(6.0, 30.0, sqrt(x * x + z * z)) * smoothstep(40.0, 62.0, Vector2(x, z).distance_to(town))
+    return h * f
 
 func _ready() -> void:
+    var a0 := randf() * TAU
+    town = Vector2(cos(a0), sin(a0)) * 78.0
     nz.seed = randi()
     nz.frequency = 0.02
     nz2.seed = randi()
     nz2.frequency = 0.035
     _terrain()
-    _scatter(TREES, 170, 3.5, 6.5, "w", 3, 0.9, 9.0)
+    _scatter(TREES, 110, 3.5, 6.5, "w", 3, 0.9, 9.0)
+    _scatter(DEAD, 70, 3.5, 6.0, "w", 3, 0.8, 9.0)
     _scatter(ROCKS, 60, 1.0, 2.2, "s", 4, 1.3, 8.0)
     _scatter(BUSHES, 55, 0.9, 1.5, "b", 2, 0.8, 8.0)
     _scatter(CLIFFS, 10, 5.0, 9.0, "c", 9999, 3.0, 30.0)
@@ -38,17 +47,18 @@ func _ready() -> void:
         n.rotation.y = randf() * TAU
         add_child(n)
     _camps()
+    _town()
     for g in GRASS:
         _multi(g, 140, 0.45 if g.begins_with("grass") else 1.2)
 
 func _inst(name: String) -> Node3D:
-    return (load("res://assets/models/%s.glb" % name) as PackedScene).instantiate() as Node3D
+    return Props.model(name)
 
 func _scatter(names: Array, count: int, hmin: float, hmax: float, type: String, hp: int, r: float, clear: float) -> void:
     for i in count:
         var x := randf_range(-145.0, 145.0)
         var z := randf_range(-145.0, 145.0)
-        if Vector2(x, z).length() < clear:
+        if Vector2(x, z).length() < clear or Vector2(x, z).distance_to(town) < 48.0:
             continue
         var n := Props.fit(_inst(names[randi() % names.size()]), randf_range(hmin, hmax))
         n.position = Vector3(x, height(x, z), z)
@@ -84,7 +94,8 @@ func _multi(name: String, count: int, h: float) -> void:
 func _col(x: float, z: float, h: float) -> Color:
     var g := Color(0.27, 0.47, 0.18).lerp(Color(0.4, 0.57, 0.2), clampf(nz.get_noise_2d(x, z) * 0.8 + 0.5, 0.0, 1.0))
     g = g.lerp(Color(0.46, 0.37, 0.23), clampf((nz2.get_noise_2d(x, z) - 0.2) * 3.0, 0.0, 1.0))
-    return g.lerp(Color(0.5, 0.5, 0.46), clampf((h - 2.8) * 0.5, 0.0, 1.0))
+    g = g.lerp(Color(0.5, 0.5, 0.46), clampf((h - 2.8) * 0.5, 0.0, 1.0))
+    return g.lerp(Color(0.36, 0.36, 0.38), 1.0 - smoothstep(34.0, 52.0, Vector2(x, z).distance_to(town)))
 
 func _terrain() -> void:
     var st := SurfaceTool.new()
@@ -110,6 +121,16 @@ func _terrain() -> void:
     m.vertex_color_use_as_albedo = true
     m.vertex_color_is_srgb = true
     m.roughness = 1.0
+    var ta := "res://assets/textures/ground_albedo.jpg"
+    if ResourceLoader.exists(ta):
+        m.albedo_texture = load(ta) as Texture2D
+        m.uv1_triplanar = true
+        m.uv1_scale = Vector3(0.16, 0.16, 0.16)
+        m.albedo_color = Color(1.5, 1.5, 1.5)
+        var tn := "res://assets/textures/ground_normal.jpg"
+        if ResourceLoader.exists(tn):
+            m.normal_enabled = true
+            m.normal_texture = load(tn) as Texture2D
     mi.material_override = m
     add_child(mi)
 
@@ -119,6 +140,8 @@ func _camps() -> void:
         var d := randf_range(35.0, 120.0)
         var cx := cos(a) * d
         var cz := sin(a) * d
+        if Vector2(cx, cz).distance_to(town) < 55.0:
+            continue
         for i in randi_range(3, 5):
             _place_loot(LOOT[randi() % 4], cx + randf_range(-6.0, 6.0), cz + randf_range(-6.0, 6.0))
         for i in randi_range(3, 5):
@@ -130,55 +153,116 @@ func _camps() -> void:
             add_child(n)
             objs.append({"n": n, "x": x, "z": z, "type": "c", "hp": 9999, "r": 1.0})
     for i in 25:
-        _place_loot(LOOT[randi() % LOOT.size()], randf_range(-140.0, 140.0), randf_range(-140.0, 140.0))
+        var x := randf_range(-140.0, 140.0)
+        var z := randf_range(-140.0, 140.0)
+        if Vector2(x, z).distance_to(town) > 50.0:
+            _place_loot(LOOT[randi() % LOOT.size()], x, z)
 
 func _place_loot(kind: String, x: float, z: float) -> void:
     if Vector2(x, z).length() < 12.0:
         return
-    var h: float = LOOT_H[kind]
+    var h: float = LOOT_H.get(kind, 1.5)
     var n := Props.fit(_inst(kind), h)
     n.position = Vector3(x, height(x, z), z)
     n.rotation.y = randf() * TAU
     add_child(n)
-    objs.append({"n": n, "x": x, "z": z, "type": "l", "kind": kind, "hp": 1, "r": 0.8})
+    objs.append({"n": n, "x": x, "z": z, "type": "l", "kind": kind, "hp": 1, "r": maxf(0.8, float(n.get_meta("r", 0.8)) * 0.8)})
+
+func _decor(name: String, h: float, x: float, z: float, r: float) -> void:
+    var n := Props.fit(_inst(name), h)
+    n.position = Vector3(x, height(x, z), z)
+    n.rotation.y = randf() * TAU
+    add_child(n)
+    objs.append({"n": n, "x": x, "z": z, "type": "c", "hp": 9999, "r": r})
+
+func _town() -> void:
+    var letters := ["A", "B", "C", "D", "E", "F", "G", "H"]
+    for gx in range(-1, 2):
+        for gz in range(-1, 2):
+            var cx := town.x + gx * 24.0
+            var cz := town.y + gz * 24.0
+            if gx == 0 and gz == 0:
+                continue
+            if randf() < 0.12:
+                continue
+            var n := Props.fit(_inst("city/building_" + letters[randi() % 8]), randf_range(8.0, 13.0))
+            var r: float = float(n.get_meta("r", 4.0))
+            if r > 10.5:
+                n.scale *= 10.5 / r
+                r = 10.5
+            n.position = Vector3(cx, height(cx, cz), cz)
+            n.rotation.y = (randi() % 4) * PI / 2.0
+            add_child(n)
+            objs.append({"n": n, "x": cx, "z": cz, "type": "c", "hp": 9999, "r": r * 0.85})
+            sleepers.append(Vector3(cx + randf_range(-9.0, 9.0), 0.0, cz + randf_range(-9.0, 9.0)))
+    for i in 9:
+        _place_loot(CARS[randi() % CARS.size()], town.x + randf_range(-36.0, 36.0), town.y + randf_range(-36.0, 36.0))
+    for i in 8:
+        _place_loot("city/dumpster", town.x + randf_range(-34.0, 34.0), town.y + randf_range(-34.0, 34.0))
+    for i in 8:
+        _place_loot("city/box_" + ["A", "B"][randi() % 2], town.x + randf_range(-34.0, 34.0), town.y + randf_range(-34.0, 34.0))
+    for i in 8:
+        _decor("city/streetlight", 5.0, town.x + randf_range(-36.0, 36.0), town.y + randf_range(-36.0, 36.0), 0.4)
+    for i in 5:
+        _decor("city/firehydrant", 0.9, town.x + randf_range(-34.0, 34.0), town.y + randf_range(-34.0, 34.0), 0.4)
+    for i in 4:
+        _decor("city/bench", 1.0, town.x + randf_range(-30.0, 30.0), town.y + randf_range(-30.0, 30.0), 0.9)
+    for i in 8:
+        _decor("city/trash_" + ["A", "B"][randi() % 2], 0.9, town.x + randf_range(-34.0, 34.0), town.y + randf_range(-34.0, 34.0), 0.5)
+    _decor("city/watertower", 14.0, town.x + 30.0, town.y - 30.0, 3.0)
+
+func _roll(kind: String) -> Dictionary:
+    var r := {"wood": 0, "stone": 0, "scrap": 0, "canned": 0, "bottle": 0, "bandage": 0, "arrows": 0}
+    match kind:
+        "chest":
+            r["wood"] = randi_range(2, 4)
+            r["scrap"] = randi_range(2, 4)
+            r["stone"] = randi_range(1, 3)
+            r["canned"] = 1 if randf() < 0.5 else 0
+            r["bottle"] = 1 if randf() < 0.4 else 0
+            r["bandage"] = 1 if randf() < 0.3 else 0
+            r["arrows"] = randi_range(0, 3)
+        "crates_stacked":
+            r["wood"] = randi_range(3, 6)
+            r["scrap"] = randi_range(0, 2)
+            r["arrows"] = randi_range(0, 2)
+        "box_large":
+            r["scrap"] = randi_range(1, 3)
+            r["stone"] = randi_range(0, 2)
+            r["canned"] = 1 if randf() < 0.3 else 0
+            r["bandage"] = 1 if randf() < 0.2 else 0
+        "barrel_large":
+            r["stone"] = randi_range(2, 4)
+            r["bottle"] = 1 if randf() < 0.4 else 0
+        "city/dumpster":
+            r["scrap"] = randi_range(1, 3)
+            r["canned"] = 1 if randf() < 0.3 else 0
+            r["bottle"] = 1 if randf() < 0.3 else 0
+            r["bandage"] = 1 if randf() < 0.15 else 0
+        "city/box_A", "city/box_B":
+            r["wood"] = randi_range(1, 2)
+            r["scrap"] = randi_range(1, 2)
+            r["canned"] = 1 if randf() < 0.25 else 0
+        _:
+            if kind.begins_with("city/car"):
+                r["scrap"] = randi_range(2, 5)
+                r["bottle"] = 1 if randf() < 0.3 else 0
+                r["bandage"] = 1 if randf() < 0.25 else 0
+                r["arrows"] = randi_range(0, 2)
+            else:
+                r["wood"] = randi_range(1, 3)
+                r["scrap"] = randi_range(0, 1)
+    return r
 
 func open_loot(o: Dictionary, p: Player) -> void:
-    var w := 0
-    var s := 0
-    var sc := 0
-    var food := false
-    match str(o["kind"]):
-        "chest":
-            w = randi_range(2, 4)
-            sc = randi_range(2, 4)
-            s = randi_range(1, 3)
-            food = randf() < 0.5
-        "crates_stacked":
-            w = randi_range(3, 6)
-            sc = randi_range(0, 2)
-        "box_large":
-            sc = randi_range(1, 3)
-            s = randi_range(0, 2)
-            food = randf() < 0.3
-        "barrel_large":
-            s = randi_range(2, 4)
-            food = randf() < 0.3
-        _:
-            w = randi_range(1, 3)
-            sc = randi_range(0, 1)
-    p.wood += w
-    p.stone += s
-    p.scrap += sc
+    var r := _roll(str(o["kind"]))
+    var names := {"wood": "odun", "stone": "taş", "scrap": "hurda", "canned": "konserve", "bottle": "su", "bandage": "bandaj", "arrows": "ok"}
     var parts: Array = []
-    if w > 0:
-        parts.append("%d odun" % w)
-    if s > 0:
-        parts.append("%d taş" % s)
-    if sc > 0:
-        parts.append("%d hurda" % sc)
-    if food:
-        p.hp = minf(p.max_hp, p.hp + 20.0)
-        parts.append("konserve +20 can")
+    for k in r:
+        var n: int = int(r[k])
+        if n > 0:
+            p.set(k, int(p.get(k)) + n)
+            parts.append("%d %s" % [n, names[k]])
     if parts.is_empty():
         parts.append("boş çıktı")
     message.emit("Loot: " + ", ".join(parts))

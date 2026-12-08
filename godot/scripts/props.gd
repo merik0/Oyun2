@@ -21,7 +21,12 @@ static func fit(n: Node3D, h: float) -> Node3D:
     n.position.y = -b.position.y * s
     var holder := Node3D.new()
     holder.add_child(n)
+    holder.set_meta("r", maxf(b.size.x, b.size.z) * s * 0.5)
     return holder
+
+static func model(name: String) -> Node3D:
+    var ext := ".gltf" if name.contains("/") else ".glb"
+    return (load("res://assets/models/%s%s" % [name, ext]) as PackedScene).instantiate() as Node3D
 
 static func glow(root: Node, col: Color, e: float) -> void:
     for n in root.find_children("*", "MeshInstance3D", true, false):
@@ -34,3 +39,12 @@ static func glow(root: Node, col: Color, e: float) -> void:
                 d.emission = col
                 d.emission_energy_multiplier = e
                 m.set_surface_override_material(i, d)
+
+static func fit_center(n: Node3D, longest: float) -> Node3D:
+    var b := _aabb(n)
+    var s: float = longest / maxf(0.01, maxf(b.size.x, maxf(b.size.y, b.size.z)))
+    n.scale = Vector3.ONE * s
+    n.position = -(b.position + b.size * 0.5) * s
+    var holder := Node3D.new()
+    holder.add_child(n)
+    return holder
