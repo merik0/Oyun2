@@ -6,6 +6,7 @@ Yatay ekranlı 3D hayatta kalma, 7 Days to Die esinli. Godot 4.7, GDScript, Andr
 - `godot/`: oyun projesi. Kod `godot/scripts/`: main (gün/gece, ışık, kamera, üretim, oyun akışı), world (arazi, kasaba, kamplar, loot, barikatlar), player (birinci şahıs, hayatta kalma değerleri, silahlar), zombie (4 tür, uyuyan zombiler), hud ve compass (7 Days to Die tarzı arayüz), minimap, sfx (ses), fx (parçacık), props (model yardımcıları). Sahneler kodla kurulur, `main.tscn` sadece `main.gd`'yi çalıştırır.
 - `.github/workflows/godot-android.yml`: main'e push edince APK üretir ve Releases'e koyar. Bu dosyayı yazılan anahtar üzerinden değiştirmek çoğu zaman izin hatası verir, kullanıcı GitHub'dan elle düzenler.
 - `tools/fetch_assets.sh`: tüm model, ses, simge, yazı tipi ve doku indirmeleri burada. Yeni varlık eklemek için akış dosyasını değil bu betiği düzenle. Dosya bulamazsa `exit 1` ile durur, bu bilerek.
+- `paketler/`: Quaternius zip paketleri (Universal Animation Library 2 Standard, Survival Pack). Depoda tutulur, `tools/fetch_assets.sh` bunlardan `ual2.glb` ve `sv/*.fbx` açar. Zip yoksa betik atlar, oyun eski zombi modeliyle çalışır. Godot `_Loop` ekini siler: animasyon adları `Zombie_Walk_Fwd`, `Zombie_Idle`, `Zombie_Scratch`.
 - `godot/assets/` altındaki models, audio, icons, fonts, textures depoda tutulmaz, İNDERİLMEZ. Sadece CC0 veya serbest lisanslı kaynak kullan, `CREDITS.md`'ye ekle (atf gerektirenleri ayrı belirt).
 
 ## Kurallar
@@ -20,11 +21,12 @@ Yatay ekranlı 3D hayatta kalma, 7 Days to Die esinli. Godot 4.7, GDScript, Andr
 ## Oynanış
 - Gündüz: yıkık kasaba, kamplar ve açık arazide loot (odun, taş, hurda, konserve, su, bandaj, ok). Kasabada gündüz uyuyan zombiler var, 16 m yaklaşınca uyanırlar.
 - Hayatta kalma: can, dayanıklılık (koşarken biter), açlık ve susuzluk (zamanla azalır, sıfırda can gider).
-- Üretim (Çanta): balta seviyeleri, ok, bandaj, temiz su, zırh (3 seviye). Kısayol çubuğu: balta, yay, konserve, su, bandaj, barikat, ateş.
+- Üretim (Çanta): balta seviyeleri, ok, tabanca ve mermi, bandaj, temiz su, zırh (3 seviye). Kısayol çubuğu: balta, yay, konserve, su, bandaj, barikat, ateş, tabanca.
 - Gece: zombi, koşucu, yarasa gelir. Her 3. gece dev. Zombiler barikatları kırar. Her 7. gece Kan Ayı: büyük sürü ve 3 dev.
 - Her şafakta 3 becerinin biri seçilir.
 
 ## Durum ve sıradaki işler
 - Godot ekransiz modda test edildi: 10 gün, loot, üretim, uyuyan zombiler, Kan Ayı, ses yükleme. Telefonda görüntü, ses ve FPS TEST EDİLMEDİ.
 - Tahmin edilen, düzeltme isteyebilir: elde tutulan balta ve yayın duruşu (`player.gd` update_view), barikat modelinin yönü, kasaba binalarının çarpışma yarıçapı, Poly Haven zemin dokusunun görünümü, Android APK derlemesinin ilk adımları.
-- Sırada: tabanca ve diğer silahlar, kayıt sistemi, müzik, beceri ağacı (XP), tuzak ve kule, kasaba içi mekanlar, harita büyütme, su kaynağı (göl).
+- Eklendi: tabanca (slot 8, Çanta'dan üretilir, mermi hurda ile), zombiler UAL2 manken + zombi animasyonları, uyuyan zombiler Zombie_Idle oynar. Ekransız testte çalıştı, telefonda görüntü ve FPS TEST EDİLMEDİ. Tabanca duruşu ve ses (şimdilik vuruş sesi) tahmin.
+- Sırada: av tüfeği ve diğer silahlar, ayı tuzağı (modeller `sv/BearTrap_*.fbx` hazır), kayıt sistemi, müzik, beceri ağacı (XP), tuzak ve kule, kasaba içi mekanlar, harita büyütme, su kaynağı (göl).

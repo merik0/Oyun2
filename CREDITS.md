@@ -1,7 +1,9 @@
 # Kaynaklar
 CC0 (kredi gerekmez ama belirtilir):
 - Şövalye, silahlar (balta, tatar yayı, ok): KayKit Adventurers Character Pack 1.0, Kay Lousberg. https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
-- Zombi: Vuena Free Low-Poly Characters. https://github.com/Vuena/free-low-poly-characters-cc0
+- Zombi animasyonları (Zombie_Walk_Fwd, Zombie_Scratch, Zombie_Idle) ve manken: Universal Animation Library 2 [Standard], Quaternius. https://quaternius.com
+- Tabanca ve ayı tuzağı: Survival Pack, Quaternius. https://quaternius.com
+- Zombi (yedek model): Vuena Free Low-Poly Characters. https://github.com/Vuena/free-low-poly-characters-cc0
 - Ağaç, kaya, çalı, çimen, dağ, uçurum, minion düşmanlar, yarasa: Gobkit Free Assets. https://github.com/Ariescar/gobkit-free-assets
 - Sandık, kasa, varil, barikat, sütun, masa, meşale: KayKit Dungeon Remastered 1.0, Kay Lousberg. https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0
 - Yıkık kasaba (binalar, arabalar, çöp konteyneri, sokak lambası): KayKit City Builder Bits 1.0, Kay Lousberg. https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0
