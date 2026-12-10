@@ -16,12 +16,21 @@ var anim: AnimationPlayer
 var cur := ""
 var mv := ""
 var at := ""
+var idl := ""
 var info: Dictionary
 var tt := randf() * 6.0
 
 func _ready() -> void:
     info = KINDS[kind]
-    var m := Props.fit((load("res://assets/models/%s.glb" % info["model"]) as PackedScene).instantiate() as Node3D, float(info["h"]))
+    var mname: String = info["model"]
+    var mvn: String = info["move"]
+    var atn: String = info["atk"]
+    if kind == "zombi" and ResourceLoader.exists("res://assets/models/ual2.glb"):
+        mname = "ual2"
+        mvn = "Zombie_Walk_Fwd"
+        atn = "Zombie_Scratch"
+        idl = "Zombie_Idle"
+    var m := Props.fit((load("res://assets/models/%s.glb" % mname) as PackedScene).instantiate() as Node3D, float(info["h"]))
     add_child(m)
     Props.glow(m, info["glow"], 0.5)
     var ap := m.find_children("*", "AnimationPlayer", true, false)
@@ -30,9 +39,11 @@ func _ready() -> void:
         for a in anim.get_animation_list():
             anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
         var names := anim.get_animation_list()
-        mv = info["move"] if anim.has_animation(info["move"]) else (names[0] if names.size() > 0 else "")
-        at = info["atk"] if anim.has_animation(info["atk"]) else mv
-        play(mv)
+        mv = mvn if anim.has_animation(mvn) else (names[0] if names.size() > 0 else "")
+        at = atn if anim.has_animation(atn) else mv
+        if idl != "" and not anim.has_animation(idl):
+            idl = ""
+        play(idl if sleep and idl != "" else mv)
 
 func play(n: String) -> void:
     if anim == null or n == "" or cur == n or not anim.has_animation(n):
@@ -49,6 +60,8 @@ func step(dt: float, p: Player, day: int, w: World) -> void:
         if d.length() < 16.0:
             sleep = false
         else:
+            if idl != "":
+                play(idl)
             position.y = World.height(position.x, position.z)
             return
     var dm := float(info["dmg"])

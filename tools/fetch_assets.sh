@@ -51,10 +51,18 @@ for n in axe_1handed crossbow_1handed arrow; do
 done
 # arayuz simgeleri (game-icons.net, CC BY 3.0) ve yazi tipi (OFL)
 mkdir -p godot/assets/icons godot/assets/fonts
-for p in delapouite/sharp-axe delapouite/canned-fish delapouite/water-flask lorc/bandage-roll delapouite/barricade lorc/campfire delapouite/wood-pile delapouite/stone-pile lorc/metal-bar sbed/health-normal delapouite/steak lorc/sprint delapouite/shambling-zombie lorc/compass delapouite/backpack delapouite/bow-arrow carl-olsen/crossbow delapouite/plain-arrow sbed/water-drop lorc/hammer-nails; do
+for p in delapouite/sharp-axe delapouite/canned-fish delapouite/water-flask lorc/bandage-roll delapouite/barricade lorc/campfire delapouite/wood-pile delapouite/stone-pile lorc/metal-bar sbed/health-normal delapouite/steak lorc/sprint delapouite/shambling-zombie lorc/compass delapouite/backpack delapouite/bow-arrow carl-olsen/crossbow delapouite/plain-arrow sbed/water-drop lorc/hammer-nails delapouite/revolver; do
   curl -sSL --fail -o "godot/assets/icons/$(echo "$p" | tr '/' '_').svg" "https://raw.githubusercontent.com/game-icons/icons/master/$p.svg" || { echo "EKSIK SIMGE: $p"; exit 1; }
 done
 curl -sSL --fail -o godot/assets/fonts/BebasNeue-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
+# Kullanici paketleri (Quaternius, CC0): depodaki paketler/ klasorunden acilir. Yoksa oyun eski zombi ve silahlarla calisir.
+mkdir -p "$M/sv"
+if [ -f paketler/universal_animation_library_2standard.zip ]; then
+  unzip -joq paketler/universal_animation_library_2standard.zip "*Unreal-Godot/UAL2_Standard.glb" -d "$M" && mv -f "$M/UAL2_Standard.glb" "$M/ual2.glb"
+else echo "paketler/universal_animation_library_2standard.zip yok, atlandi"; fi
+if [ -f paketler/survival_pack_-_sept_2020.zip ]; then
+  unzip -joq paketler/survival_pack_-_sept_2020.zip "*FBX/Pistol_1.fbx" "*FBX/BearTrap_Closed.fbx" "*FBX/BearTrap_Open.fbx" -d "$M/sv"
+else echo "paketler/survival_pack_-_sept_2020.zip yok, atlandi"; fi
 # Poly Haven (CC0) zemin dokusu: sadece derleme sunucusunda erisilebilir. Indirilemezse oyun dokusuz calisir.
 mkdir -p godot/assets/textures
 python3 - <<'PYEOF' || echo "Poly Haven dokusu indirilemedi, atlandi"
