@@ -18,6 +18,8 @@ var canned := 0
 var bottle := 0
 var bandage := 0
 var arrows := 6
+var bullets := 0
+var has_pistol := false
 var tool_tier := 0
 var armor := 0
 var dmg_bonus := 0.0
@@ -39,6 +41,7 @@ var cam: Camera3D
 var knight: Node3D
 var held_axe: Node3D
 var held_bow: Node3D
+var held_pistol: Node3D
 
 func _ready() -> void:
     knight = Props.fit((load("res://assets/models/knight.glb") as PackedScene).instantiate() as Node3D, 1.9)
@@ -61,6 +64,9 @@ func attach_view(c: Camera3D) -> void:
     held_bow = Props.fit_center(Props.model("wp/crossbow_1handed"), 0.7)
     cam.add_child(held_axe)
     cam.add_child(held_bow)
+    if ResourceLoader.exists("res://assets/models/sv/Pistol_1.fbx"):
+        held_pistol = Props.fit_center((load("res://assets/models/sv/Pistol_1.fbx") as PackedScene).instantiate() as Node3D, 0.38)
+        cam.add_child(held_pistol)
 
 func update_view(dt: float) -> void:
     knight.visible = not fps
@@ -68,6 +74,8 @@ func update_view(dt: float) -> void:
         return
     held_axe.visible = fps and sel == 0
     held_bow.visible = fps and sel == 1
+    if held_pistol != null:
+        held_pistol.visible = fps and sel == 7
     swing = maxf(0.0, swing - dt * 3.2)
     var moving := Input.is_anything_pressed() or sprint
     bob += dt * (11.0 if sprint else 7.0)
@@ -76,6 +84,9 @@ func update_view(dt: float) -> void:
     held_axe.rotation = Vector3(deg_to_rad(-30.0) - swing * 1.5, deg_to_rad(15.0), deg_to_rad(-20.0))
     held_bow.position = Vector3(0.3, -0.3 + by, -0.7 + swing * 0.1)
     held_bow.rotation = Vector3(0.05 + swing * 0.2, deg_to_rad(95.0), 0.0)
+    if held_pistol != null:
+        held_pistol.position = Vector3(0.28, -0.26 + by, -0.62 + swing * 0.08)
+        held_pistol.rotation = Vector3(swing * 0.35, deg_to_rad(180.0), 0.0)
 
 func damage(a: float) -> void:
     hp -= a * (1.0 - 0.15 * armor)
@@ -252,6 +263,37 @@ func shoot(zs: Array) -> void:
         bz.hp -= 4.0 + dmg_bonus
         Fx.burst(bz.position + Vector3(0, 1.0, 0), Color(0.9, 0.1, 0.1), 8, 3.0, 0.4)
         Sfx.p("impact_punch_medium_002", -2.0, 1.2)
+        shake.emit(0.3)
+
+func shoot_pistol(zs: Array) -> void:
+    if cd > 0.0:
+        return
+    if bullets <= 0:
+        note.emit("Mermi yok! Hurdadan üret")
+        cd = 0.5
+        return
+    bullets -= 1
+    cd = 0.4
+    swing = 1.0
+    Sfx.p("impact_punch_heavy_002", -1.0, 1.7)
+    var o := position + Vector3(0, 1.6, 0)
+    var dir := -cam.global_transform.basis.z if (fps and cam != null) else fwd()
+    var bz = null
+    var bt := 60.0
+    for z in zs:
+        var to: Vector3 = (z.position + Vector3(0, 1.0, 0)) - o
+        var t := to.dot(dir)
+        if t < 0.5 or t > bt:
+            continue
+        if (to - dir * t).length() < 0.8:
+            bt = t
+            bz = z
+    Fx.burst(o + dir * 0.9, Color(1.0, 0.85, 0.4), 4, 2.0, 0.15, 0.06)
+    Fx.burst(o + dir * minf(bt, 40.0), Color(0.95, 0.9, 0.7), 4, 2.0, 0.25, 0.05)
+    if bz != null:
+        bz.hp -= 6.0 + dmg_bonus
+        Fx.burst(bz.position + Vector3(0, 1.0, 0), Color(0.9, 0.1, 0.1), 8, 3.0, 0.4)
+        Sfx.p("impact_punch_medium_002", -2.0, 1.4)
         shake.emit(0.3)
 
 func eat() -> void:
