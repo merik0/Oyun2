@@ -5,8 +5,8 @@ signal slot_pressed(i: int)
 signal craft(id: String)
 signal bag_pressed
 signal toggle_cam
-const SLOTS := ["delapouite_sharp-axe", "carl-olsen_crossbow", "delapouite_canned-fish", "delapouite_water-flask", "lorc_bandage-roll", "delapouite_barricade", "lorc_campfire"]
-const SLOT_NAMES := ["Balta", "Yay", "Konserve", "Su", "Bandaj", "Barikat", "Ateş"]
+const SLOTS := ["delapouite_sharp-axe", "carl-olsen_crossbow", "delapouite_canned-fish", "delapouite_water-flask", "lorc_bandage-roll", "delapouite_barricade", "lorc_campfire", "delapouite_revolver"]
+const SLOT_NAMES := ["Balta", "Yay", "Konserve", "Su", "Bandaj", "Barikat", "Ateş", "Tabanca"]
 const BAR_ICONS := ["sbed_health-normal", "lorc_sprint", "delapouite_steak", "sbed_water-drop"]
 const BAR_COLS := [Color(0.8, 0.15, 0.15), Color(0.9, 0.8, 0.2), Color(0.9, 0.5, 0.15), Color(0.25, 0.55, 0.95)]
 var move := Vector2.ZERO
@@ -147,7 +147,7 @@ func _ready() -> void:
         root.add_child(row)
         bar_rows.append(row)
         bars.append(pb)
-    for i in 7:
+    for i in 8:
         var p := Panel.new()
         p.size = Vector2(74, 74)
         p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -240,8 +240,8 @@ func _process(_dt: float) -> void:
     res.position = Vector2(14.0, 160.0)
     for i in 4:
         (bar_rows[i] as Control).position = Vector2(20.0, sz.y - 128.0 + i * 30.0)
-    for i in 7:
-        (slots[i] as Control).position = Vector2(sz.x / 2.0 - 280.0 + i * 80.0, sz.y - 86.0)
+    for i in 8:
+        (slots[i] as Control).position = Vector2(sz.x / 2.0 - 320.0 + i * 80.0, sz.y - 86.0)
     atk.position = Vector2(sz.x - 160.0, sz.y - 190.0)
     bag_b.position = Vector2(sz.x - 134.0, 12.0)
     cam_b.position = Vector2(sz.x - 134.0, 64.0)
@@ -257,7 +257,7 @@ func _input(e: InputEvent) -> void:
     if e is InputEventScreenTouch:
         var t := e as InputEventScreenTouch
         if t.pressed:
-            for i in 7:
+            for i in 8:
                 if Rect2((slots[i] as Control).position, Vector2(74, 74)).has_point(t.position):
                     slot_pressed.emit(i)
                     return
@@ -297,11 +297,11 @@ func set_stats(p: Player, day: int, ph: float, night: bool, extra: String) -> vo
     (bars[3] as ProgressBar).value = p.water
     info.text = "GÜN %d  %02d:00%s   %s" % [day, int(ph * 24.0), " (GECE)" if night else "", extra]
     res.text = "Odun %d   Taş %d   Hurda %d\n%s   Zırh %d%%" % [p.wood, p.stone, p.scrap, Player.TOOLS[p.tool_tier], int(p.armor * 15)]
-    atk_l.text = "Ateş" if p.sel == 1 else "Vur"
+    atk_l.text = "Ateş" if p.sel == 1 or p.sel == 7 else "Vur"
     cross.visible = p.fps
 
 func set_hotbar(vals: Array, sel: int) -> void:
-    for i in 7:
+    for i in 8:
         (slot_counts[i] as Label).text = str(vals[i])
         var border := Color(1.0, 0.8, 0.2) if i == sel else Color(1, 1, 1, 0.3)
         (slots[i] as Panel).add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.55), border, 3 if i == sel else 2))

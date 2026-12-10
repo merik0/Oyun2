@@ -175,6 +175,11 @@ func _slot(i: int) -> void:
             _build_wall()
         6:
             _build_fire()
+        7:
+            if player.has_pistol:
+                player.sel = 7
+            else:
+                hud.banner("Tabanca yok: Çanta'dan üret")
 
 func _cost_text(c: Dictionary) -> String:
     var names := {"wood": "odun", "stone": "taş", "scrap": "hurda"}
@@ -192,6 +197,8 @@ func _recipes() -> Array:
         {"id": "axe2", "name": "Demir balta", "cost": {"wood": 5, "scrap": 6}, "show": player.tool_tier == 1},
         {"id": "axe3", "name": "Çelik balta", "cost": {"wood": 6, "stone": 4, "scrap": 10}, "show": player.tool_tier == 2},
         {"id": "arrows", "name": "5 ok", "cost": {"wood": 2, "scrap": 1}, "show": true},
+        {"id": "pistol", "name": "Tabanca", "cost": {"wood": 2, "scrap": 12}, "show": not player.has_pistol},
+        {"id": "bullets", "name": "8 mermi", "cost": {"scrap": 3}, "show": player.has_pistol},
         {"id": "bandage", "name": "Bandaj", "cost": {"scrap": 2}, "show": true},
         {"id": "water", "name": "2 temiz su", "cost": {"wood": 2, "stone": 2}, "show": true},
         {"id": "armor1", "name": "Hurda zırh (%15)", "cost": {"wood": 2, "scrap": 4}, "show": player.armor == 0},
@@ -205,7 +212,7 @@ func _recipes() -> Array:
     return out
 
 func _open_bag() -> void:
-    hud.show_craft("Odun %d  Taş %d  Hurda %d  Ok %d  Konserve %d  Su %d  Bandaj %d" % [player.wood, player.stone, player.scrap, player.arrows, player.canned, player.bottle, player.bandage], _recipes())
+    hud.show_craft("Odun %d  Taş %d  Hurda %d  Ok %d  Mermi %d  Konserve %d  Su %d  Bandaj %d" % [player.wood, player.stone, player.scrap, player.arrows, player.bullets, player.canned, player.bottle, player.bandage], _recipes())
 
 func _craft(id: String) -> void:
     var cost: Dictionary = {}
@@ -223,6 +230,12 @@ func _craft(id: String) -> void:
             hud.banner("Yeni silah: %s" % Player.TOOLS[player.tool_tier])
         "arrows":
             player.arrows += 5
+        "pistol":
+            player.has_pistol = true
+            player.bullets += 8
+            hud.banner("Tabanca üretildi: 8 mermi")
+        "bullets":
+            player.bullets += 8
         "bandage":
             player.bandage += 1
         "water":
@@ -369,7 +382,9 @@ func _process(dt: float) -> void:
             Sfx.p("footstep_grass_00%d" % randi_range(0, 1), -10.0)
             foot = 0.36
     if hud.holding or Input.is_key_pressed(KEY_SPACE):
-        if player.sel == 1:
+        if player.sel == 7:
+            player.shoot_pistol(zombies)
+        elif player.sel == 1:
             player.shoot(zombies)
         else:
             player.attack(world, zombies)
@@ -444,7 +459,7 @@ func _process(dt: float) -> void:
     player.update_view(dt)
     hud.compass.set_yaw(yaw)
     hud.set_prompt(player.look_target(world) if fps_mode else "")
-    hud.set_hotbar([player.TOOLS[player.tool_tier].get_slice(" ", 0), str(player.arrows), str(player.canned), str(player.bottle), str(player.bandage), str(int(player.wood / 4.0)), str(mini(int(player.wood / 5.0), int(player.stone / 2.0)))], player.sel)
+    hud.set_hotbar([player.TOOLS[player.tool_tier].get_slice(" ", 0), str(player.arrows), str(player.canned), str(player.bottle), str(player.bandage), str(int(player.wood / 4.0)), str(mini(int(player.wood / 5.0), int(player.stone / 2.0))), str(player.bullets) if player.has_pistol else "-"], player.sel)
     warn -= dt
     if warn <= 0.0 and (player.food < 15.0 or player.water < 15.0):
         hud.banner("Açlık ya da susuzluktan can kaybediyorsun! Konserve ye, su iç")
