@@ -20,6 +20,9 @@ var _jo := Vector2.ZERO
 var root: Control
 var bars: Array = []
 var bar_rows: Array = []
+var bar_vals: Array = []
+var info_bg: Panel
+var res_bg: Panel
 var slots: Array = []
 var slot_counts: Array = []
 var info: Label
@@ -66,8 +69,17 @@ func _box(col: Color, border: Color, bw := 2) -> StyleBoxFlat:
     s.bg_color = col
     s.border_color = border
     s.set_border_width_all(bw)
-    s.set_corner_radius_all(4)
+    s.set_corner_radius_all(10)
+    s.shadow_color = Color(0, 0, 0, 0.4)
+    s.shadow_size = 5
     return s
+
+func _plate(w: float, ht: float) -> Panel:
+    var p := Panel.new()
+    p.size = Vector2(w, ht)
+    p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    p.add_theme_stylebox_override("panel", _box(Color(0.03, 0.04, 0.06, 0.62), Color(1, 1, 1, 0.14), 1))
+    return p
 
 func _overlay() -> Control:
     var c := Control.new()
@@ -106,6 +118,11 @@ func _ready() -> void:
     if ResourceLoader.exists(fp):
         th.default_font = load(fp) as Font
     th.default_font_size = 24
+    th.set_stylebox("normal", "Button", _box(Color(0.05, 0.07, 0.1, 0.78), Color(1, 1, 1, 0.3), 2))
+    th.set_stylebox("hover", "Button", _box(Color(0.12, 0.15, 0.2, 0.85), Color(1, 0.85, 0.4, 0.8), 2))
+    th.set_stylebox("pressed", "Button", _box(Color(0.25, 0.2, 0.08, 0.9), Color(1, 0.8, 0.25), 2))
+    th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+    th.set_color("font_color", "Button", Color(1, 1, 1, 0.95))
     root.theme = th
     flash_r = ColorRect.new()
     flash_r.color = Color(0.8, 0.05, 0.05, 0.0)
@@ -114,6 +131,10 @@ func _ready() -> void:
     root.add_child(flash_r)
     compass = Compass.new()
     root.add_child(compass)
+    info_bg = _plate(400.0, 36.0)
+    root.add_child(info_bg)
+    res_bg = _plate(236.0, 60.0)
+    root.add_child(res_bg)
     info = _lbl("", 22)
     info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     info.size = Vector2(520, 30)
@@ -125,25 +146,34 @@ func _ready() -> void:
     root.add_child(mini)
     for i in 4:
         var row := Control.new()
-        row.size = Vector2(240, 26)
+        row.size = Vector2(244, 28)
         row.mouse_filter = Control.MOUSE_FILTER_IGNORE
         var ic := TextureRect.new()
         ic.texture = _icon(BAR_ICONS[i])
         ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        ic.size = Vector2(26, 26)
-        ic.modulate = BAR_COLS[i]
+        ic.size = Vector2(28, 28)
+        ic.modulate = BAR_COLS[i].lightened(0.2)
         ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
         row.add_child(ic)
         var pb := ProgressBar.new()
-        pb.position = Vector2(32, 5)
-        pb.size = Vector2(200, 16)
+        pb.position = Vector2(32, 3)
+        pb.size = Vector2(206, 22)
         pb.show_percentage = false
         pb.max_value = 100
-        pb.add_theme_stylebox_override("background", _box(Color(0, 0, 0, 0.55), Color(1, 1, 1, 0.25), 1))
-        pb.add_theme_stylebox_override("fill", _box(BAR_COLS[i], BAR_COLS[i], 0))
+        pb.add_theme_stylebox_override("background", _box(Color(0.02, 0.03, 0.05, 0.7), Color(1, 1, 1, 0.22), 1))
+        var fs := _box(BAR_COLS[i], BAR_COLS[i].lightened(0.35), 1)
+        fs.shadow_size = 0
+        pb.add_theme_stylebox_override("fill", fs)
         pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
         row.add_child(pb)
+        var vl := _lbl("", 17)
+        vl.position = Vector2(32, 1)
+        vl.size = Vector2(206, 24)
+        vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        vl.add_theme_constant_override("outline_size", 3)
+        row.add_child(vl)
+        bar_vals.append(vl)
         root.add_child(row)
         bar_rows.append(row)
         bars.append(pb)
@@ -151,7 +181,7 @@ func _ready() -> void:
         var p := Panel.new()
         p.size = Vector2(74, 74)
         p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        p.add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.55), Color(1, 1, 1, 0.3)))
+        p.add_theme_stylebox_override("panel", _box(Color(0.03, 0.04, 0.06, 0.7), Color(1, 1, 1, 0.2)))
         var ic := TextureRect.new()
         ic.texture = _icon(SLOTS[i])
         ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -235,9 +265,11 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
     var sz := get_viewport().get_visible_rect().size
     compass.position = Vector2(sz.x / 2.0 - 260.0, 6.0)
-    info.position = Vector2(sz.x / 2.0 - 260.0, 42.0)
+    info.position = Vector2(sz.x / 2.0 - 260.0, 43.0)
+    info_bg.position = Vector2(sz.x / 2.0 - 200.0, 41.0)
+    res_bg.position = Vector2(8.0, 158.0)
     mini.position = Vector2(14.0, 14.0)
-    res.position = Vector2(14.0, 160.0)
+    res.position = Vector2(16.0, 164.0)
     for i in 4:
         (bar_rows[i] as Control).position = Vector2(20.0, sz.y - 128.0 + i * 30.0)
     for i in 8:
@@ -295,6 +327,9 @@ func set_stats(p: Player, day: int, ph: float, night: bool, extra: String) -> vo
     (bars[1] as ProgressBar).value = p.stamina
     (bars[2] as ProgressBar).value = p.food
     (bars[3] as ProgressBar).value = p.water
+    var vals := [int(p.hp), int(p.stamina), int(p.food), int(p.water)]
+    for i in 4:
+        (bar_vals[i] as Label).text = str(vals[i])
     info.text = "GÜN %d  %02d:00%s   %s" % [day, int(ph * 24.0), " (GECE)" if night else "", extra]
     res.text = "Odun %d   Taş %d   Hurda %d\n%s   Zırh %d%%" % [p.wood, p.stone, p.scrap, Player.TOOLS[p.tool_tier], int(p.armor * 15)]
     atk_l.text = "Ateş" if p.sel == 1 or p.sel == 7 else "Vur"
@@ -303,8 +338,14 @@ func set_stats(p: Player, day: int, ph: float, night: bool, extra: String) -> vo
 func set_hotbar(vals: Array, sel: int) -> void:
     for i in 8:
         (slot_counts[i] as Label).text = str(vals[i])
-        var border := Color(1.0, 0.8, 0.2) if i == sel else Color(1, 1, 1, 0.3)
-        (slots[i] as Panel).add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0.55), border, 3 if i == sel else 2))
+        var st: StyleBoxFlat
+        if i == sel:
+            st = _box(Color(0.16, 0.13, 0.05, 0.85), Color(1.0, 0.8, 0.25), 3)
+            st.shadow_color = Color(1.0, 0.75, 0.15, 0.45)
+            st.shadow_size = 10
+        else:
+            st = _box(Color(0.03, 0.04, 0.06, 0.7), Color(1, 1, 1, 0.2), 1)
+        (slots[i] as Panel).add_theme_stylebox_override("panel", st)
 
 func set_prompt(t: String) -> void:
     prompt.text = t

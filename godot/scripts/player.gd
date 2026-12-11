@@ -60,12 +60,12 @@ func _ready() -> void:
 
 func attach_view(c: Camera3D) -> void:
     cam = c
-    held_axe = Props.fit_center(Props.model("wp/axe_1handed"), 0.9)
-    held_bow = Props.fit_center(Props.model("wp/crossbow_1handed"), 0.7)
+    held_axe = Props.fit_center(Props.model("wp/axe_1handed"), 0.4)
+    held_bow = Props.fit_center(Props.model("wp/crossbow_1handed"), 0.36)
     cam.add_child(held_axe)
     cam.add_child(held_bow)
     if ResourceLoader.exists("res://assets/models/sv/Pistol_1.fbx"):
-        held_pistol = Props.fit_center((load("res://assets/models/sv/Pistol_1.fbx") as PackedScene).instantiate() as Node3D, 0.38)
+        held_pistol = Props.fit_center((load("res://assets/models/sv/Pistol_1.fbx") as PackedScene).instantiate() as Node3D, 0.28)
         cam.add_child(held_pistol)
 
 func update_view(dt: float) -> void:
@@ -80,12 +80,12 @@ func update_view(dt: float) -> void:
     var moving := Input.is_anything_pressed() or sprint
     bob += dt * (11.0 if sprint else 7.0)
     var by := sin(bob) * 0.012 if moving else 0.0
-    held_axe.position = Vector3(0.42, -0.42 + by, -0.85 + swing * 0.25)
+    held_axe.position = Vector3(0.3, -0.3 + by, -0.8 + swing * 0.2)
     held_axe.rotation = Vector3(deg_to_rad(-30.0) - swing * 1.5, deg_to_rad(15.0), deg_to_rad(-20.0))
-    held_bow.position = Vector3(0.3, -0.3 + by, -0.7 + swing * 0.1)
+    held_bow.position = Vector3(0.26, -0.24 + by, -0.7 + swing * 0.08)
     held_bow.rotation = Vector3(0.05 + swing * 0.2, deg_to_rad(95.0), 0.0)
     if held_pistol != null:
-        held_pistol.position = Vector3(0.28, -0.26 + by, -0.62 + swing * 0.08)
+        held_pistol.position = Vector3(0.24, -0.22 + by, -0.55 + swing * 0.06)
         held_pistol.rotation = Vector3(swing * 0.35, deg_to_rad(180.0), 0.0)
 
 func damage(a: float) -> void:

@@ -150,8 +150,42 @@ func _terrain() -> void:
         if ResourceLoader.exists(tn):
             m.normal_enabled = true
             m.normal_texture = load(tn) as Texture2D
+    else:
+        _detail(m)
     mi.material_override = m
     add_child(mi)
+
+func _detail(m: StandardMaterial3D) -> void:
+    var n1 := FastNoiseLite.new()
+    n1.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+    n1.frequency = 0.035
+    n1.fractal_octaves = 4
+    var n2 := FastNoiseLite.new()
+    n2.noise_type = FastNoiseLite.TYPE_CELLULAR
+    n2.frequency = 0.09
+    var g := Gradient.new()
+    g.set_color(0, Color(0.62, 0.66, 0.58))
+    g.set_color(1, Color(1.0, 1.0, 0.95))
+    var tex := NoiseTexture2D.new()
+    tex.width = 512
+    tex.height = 512
+    tex.seamless = true
+    tex.noise = n1
+    tex.color_ramp = g
+    m.albedo_texture = tex
+    m.uv1_triplanar = true
+    m.uv1_scale = Vector3(0.13, 0.13, 0.13)
+    m.albedo_color = Color(1.0, 1.0, 0.96)
+    var nt := NoiseTexture2D.new()
+    nt.width = 512
+    nt.height = 512
+    nt.seamless = true
+    nt.as_normal_map = true
+    nt.bump_strength = 6.0
+    nt.noise = n2
+    m.normal_enabled = true
+    m.normal_texture = nt
+    m.normal_scale = 0.7
 
 func _camps() -> void:
     for c in 7:

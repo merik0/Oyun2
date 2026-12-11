@@ -54,6 +54,7 @@ mkdir -p godot/assets/icons godot/assets/fonts
 for p in delapouite/sharp-axe delapouite/canned-fish delapouite/water-flask lorc/bandage-roll delapouite/barricade lorc/campfire delapouite/wood-pile delapouite/stone-pile lorc/metal-bar sbed/health-normal delapouite/steak lorc/sprint delapouite/shambling-zombie lorc/compass delapouite/backpack delapouite/bow-arrow carl-olsen/crossbow delapouite/plain-arrow sbed/water-drop lorc/hammer-nails delapouite/revolver; do
   curl -sSL --fail -o "godot/assets/icons/$(echo "$p" | tr '/' '_').svg" "https://raw.githubusercontent.com/game-icons/icons/master/$p.svg" || { echo "EKSIK SIMGE: $p"; exit 1; }
 done
+sed -i 's|<path d="M0 0h512v512H0z"/>||' godot/assets/icons/*.svg
 curl -sSL --fail -o godot/assets/fonts/BebasNeue-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
 # Kullanici paketleri (Quaternius, CC0): depodaki paketler/ klasorunden acilir. Yoksa oyun eski zombi ve silahlarla calisir.
 mkdir -p "$M/sv"
