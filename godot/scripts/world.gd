@@ -18,6 +18,9 @@ static var town := Vector2(9999.0, 9999.0)
 var objs: Array = []
 var walls: Array = []
 var sleepers: Array = []
+var world_seed: int = 0
+var removed: Array = []
+var total: int = 0
 var nz := FastNoiseLite.new()
 var nz2 := FastNoiseLite.new()
 
@@ -27,6 +30,7 @@ static func height(x: float, z: float) -> float:
     return h * f
 
 func _ready() -> void:
+    seed(world_seed)
     var a0 := randf() * TAU
     town = Vector2(cos(a0), sin(a0)) * 78.0
     nz.seed = randi()
@@ -50,6 +54,21 @@ func _ready() -> void:
     _town()
     for g in GRASS:
         _multi(g, 140, 0.45 if g.begins_with("grass") else 1.2)
+    total = objs.size()
+    for i in total:
+        (objs[i] as Dictionary)["id"] = i
+    if not removed.is_empty():
+        var gone := {}
+        for r in removed:
+            gone[int(r)] = true
+        var keep: Array = []
+        for o in objs:
+            if gone.has(int(o["id"])):
+                (o["n"] as Node3D).queue_free()
+            else:
+                keep.append(o)
+        objs = keep
+    randomize()
 
 func _inst(name: String) -> Node3D:
     return Props.model(name)
