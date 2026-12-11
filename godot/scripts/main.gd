@@ -38,7 +38,7 @@ var foot := 0.0
 var groan := 3.0
 var save_t := 0.0
 var loaded: Dictionary = {}
-const COL_DAY := Color(0.53, 0.72, 0.91)
+const COL_DAY := Color(0.42, 0.62, 0.9)
 const COL_NIGHT := Color(0.07, 0.1, 0.22)
 const COL_BLOOD := Color(0.32, 0.04, 0.06)
 
@@ -59,9 +59,11 @@ func _ready() -> void:
     env.glow_bloom = 0.1
     env.fog_enabled = true
     env.fog_density = 0.01
+    env.fog_sun_scatter = 0.25
+    env.fog_sky_affect = 0.6
     env.adjustment_enabled = true
     env.adjustment_contrast = 1.08
-    env.adjustment_saturation = 1.15
+    env.adjustment_saturation = 1.02
     we.environment = env
     add_child(we)
     sun = DirectionalLight3D.new()
@@ -539,10 +541,10 @@ func _process(dt: float) -> void:
     if blood:
         col = COL_BLOOD.lerp(COL_DAY, k)
     sky_mat.sky_top_color = col
-    sky_mat.sky_horizon_color = col.lerp(Color(1, 0.8, 0.6), 0.25 * k)
+    sky_mat.sky_horizon_color = col.lerp(Color(0.92, 0.88, 0.8), 0.55 * k)
     sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
     sky_mat.ground_bottom_color = col * 0.5
-    env.fog_light_color = col
+    env.fog_light_color = sky_mat.sky_horizon_color.lerp(col, 0.25)
     env.fog_density = 0.014 - k * 0.004
     env.ambient_light_color = (Color(0.5, 0.25, 0.3) if blood else Color(0.32, 0.4, 0.65)).lerp(Color(1, 1, 1), k)
     env.ambient_light_energy = 0.6 + k * 0.4
