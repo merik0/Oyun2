@@ -2,6 +2,9 @@ extends Node3D
 ## Gece Nobeti: gunduz loot ve insa, gece savunma, 7. gece Kan Ayi. Isik, kamera, ses ve kalite ayari.
 const UPG := ["Kalın deri: +30 can", "Keskin balta: +1 hasar", "Hafif ayak: +12% hız", "Şifa: canı doldur", "Bol hasat: +6 odun, +4 taş"]
 const DAY_LEN := 150.0
+const SAVE_PATH := "user://gece_nobeti.json"
+const P_INT := ["wood", "stone", "scrap", "canned", "bottle", "bandage", "arrows", "bullets", "tool_tier", "armor"]
+const P_FLOAT := ["hp", "max_hp", "stamina", "food", "water", "dmg_bonus", "spd"]
 var world: World
 var player: Player
 var hud: Hud
@@ -33,6 +36,8 @@ var warn := 0.0
 var shake := 0.0
 var foot := 0.0
 var groan := 3.0
+var save_t := 0.0
+var loaded: Dictionary = {}
 const COL_DAY := Color(0.53, 0.72, 0.91)
 const COL_NIGHT := Color(0.07, 0.1, 0.22)
 const COL_BLOOD := Color(0.32, 0.04, 0.06)
@@ -74,7 +79,10 @@ func _ready() -> void:
     cam.near = 0.05
     add_child(cam)
     cam.current = true
+    loaded = _read_save()
     world = World.new()
+    world.world_seed = int(loaded["seed"]) if not loaded.is_empty() else randi()
+    world.removed = loaded.get("removed", [])
     add_child(world)
     player = Player.new()
     add_child(player)
@@ -87,12 +95,103 @@ func _ready() -> void:
     hud.toggle_cam.connect(func() -> void: fps_mode = not fps_mode)
     player.note.connect(hud.banner)
     player.attach_view(cam)
-    for sp_pos in world.sleepers:
-        _spawn_sleeper(sp_pos)
+    if loaded.is_empty():
+        for sp_pos in world.sleepers:
+            _spawn_sleeper(sp_pos)
     player.hurt.connect(_on_hurt)
     player.shake.connect(func(a: float) -> void: shake = maxf(shake, a))
     world.message.connect(hud.banner)
     world.wall_broken.connect(_on_wall_broken)
+    if not loaded.is_empty():
+        _apply_save()
+        hud.banner("Kayıt yüklendi: Gün %d" % day)
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+        _save()
+
+func _read_save() -> Dictionary:
+    if not FileAccess.file_exists(SAVE_PATH):
+        return {}
+    var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+    if f == null:
+        return {}
+    var data: Variant = JSON.parse_string(f.get_as_text())
+    if data is Dictionary and int((data as Dictionary).get("v", 0)) == 1:
+        return data as Dictionary
+    return {}
+
+func _save() -> void:
+    if over or player == null or world == null:
+        return
+    var p := {}
+    for k in P_INT:
+        p[k] = int(player.get(k))
+    for k in P_FLOAT:
+        p[k] = float(player.get(k))
+    p["has_pistol"] = player.has_pistol
+    p["x"] = player.position.x
+    p["z"] = player.position.z
+    var present := {}
+    for o in world.objs:
+        present[int(o["id"])] = true
+    var removed: Array = []
+    for i in world.total:
+        if not present.has(i):
+            removed.append(i)
+    var wl: Array = []
+    for b in world.walls:
+        wl.append([float(b["x"]), float(b["z"]), (b["n"] as Node3D).rotation.y, float(b["hp"])])
+    var fl: Array = []
+    for fr in fires:
+        fl.append([(fr as Node3D).position.x, (fr as Node3D).position.z])
+    var sl: Array = []
+    for z in zombies:
+        if not z.night and z.hp > 0.0:
+            sl.append([z.position.x, z.position.z, z.hp])
+    var data := {"v": 1, "seed": world.world_seed, "t": t, "day": day, "kills": kills, "was_night": was_night, "boss_done": boss_done,
+        "yaw": yaw, "player": p, "removed": removed, "walls": wl, "fires": fl, "sleepers": sl}
+    var tmp := SAVE_PATH + ".tmp"
+    var f := FileAccess.open(tmp, FileAccess.WRITE)
+    if f == null:
+        return
+    f.store_string(JSON.stringify(data))
+    f.close()
+    DirAccess.rename_absolute(tmp, SAVE_PATH)
+
+func _delete_save() -> void:
+    if FileAccess.file_exists(SAVE_PATH):
+        DirAccess.remove_absolute(SAVE_PATH)
+
+func _apply_save() -> void:
+    t = float(loaded.get("t", t))
+    ph = fmod(t, 1.0)
+    prev = ph
+    day = int(loaded.get("day", 1))
+    kills = int(loaded.get("kills", 0))
+    was_night = bool(loaded.get("was_night", false))
+    boss_done = bool(loaded.get("boss_done", false))
+    yaw = float(loaded.get("yaw", 0.0))
+    var p: Dictionary = loaded.get("player", {})
+    for k in P_INT:
+        if p.has(k):
+            player.set(k, int(p[k]))
+    for k in P_FLOAT:
+        if p.has(k):
+            player.set(k, float(p[k]))
+    player.has_pistol = bool(p.get("has_pistol", false))
+    player.position = Vector3(float(p.get("x", 0.0)), 0.0, float(p.get("z", 0.0)))
+    for b in loaded.get("walls", []):
+        var bx: float = float(b[0])
+        var bz: float = float(b[1])
+        world.add_wall(Vector3(bx, World.height(bx, bz), bz), float(b[2]))
+        (world.walls[world.walls.size() - 1] as Dictionary)["hp"] = float(b[3])
+    for fr in loaded.get("fires", []):
+        var fx: float = float(fr[0])
+        var fz: float = float(fr[1])
+        _make_fire(Vector3(fx, World.height(fx, fz), fz))
+    for s in loaded.get("sleepers", []):
+        _spawn_sleeper(Vector3(float(s[0]), 0.0, float(s[1])), float(s[2]))
 
 func _on_hurt() -> void:
     hud.flash()
@@ -148,13 +247,14 @@ func _on_pick(i: int) -> void:
             player.stone += 4
     Sfx.p("book_flip_1")
     hud.hide_pick()
+    _save()
 
-func _spawn_sleeper(pos: Vector3) -> void:
+func _spawn_sleeper(pos: Vector3, hp0: float = -1.0) -> void:
     var z := Zombie.new()
     z.kind = "zombi"
     z.sleep = true
     z.night = false
-    z.hp = 3.0 + day
+    z.hp = hp0 if hp0 > 0.0 else 3.0 + day
     z.position = Vector3(pos.x, 0.0, pos.z)
     add_child(z)
     zombies.append(z)
@@ -270,8 +370,13 @@ func _build_fire() -> void:
         fires.pop_front()
     player.wood -= 5
     player.stone -= 2
+    _make_fire(player.position)
+    Sfx.p("metal_pot_1")
+    hud.banner("Ateş kuruldu: yakınında iyileşirsin, zombiler yanar")
+
+func _make_fire(pos: Vector3) -> void:
     var f := Node3D.new()
-    f.position = player.position
+    f.position = pos
     var cone := CylinderMesh.new()
     cone.top_radius = 0.0
     cone.bottom_radius = 0.45
@@ -295,8 +400,6 @@ func _build_fire() -> void:
     add_child(f)
     Fx.flame(f)
     fires.append(f)
-    Sfx.p("metal_pot_1")
-    hud.banner("Ateş kuruldu: yakınında iyileşirsin, zombiler yanar")
 
 func _build_wall() -> void:
     if over or hud.blocked:
@@ -353,6 +456,10 @@ func _process(dt: float) -> void:
     player.fps = fps_mode
     if over or hud.blocked:
         return
+    save_t += dt
+    if save_t >= 20.0:
+        save_t = 0.0
+        _save()
     t += dt / DAY_LEN
     ph = fmod(t, 1.0)
     var sh := sin((ph - 0.25) * TAU)
@@ -426,6 +533,7 @@ func _process(dt: float) -> void:
                 z.hp -= 1.5 * dt
     if player.hp <= 0.0:
         over = true
+        _delete_save()
         hud.show_over(day, kills)
     var col := COL_NIGHT.lerp(COL_DAY, k)
     if blood:
