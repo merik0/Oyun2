@@ -29,6 +29,8 @@ clone Boyquotes/kenney-rpg-audio-for-godot kr
 for n in impact_wood_medium_000 impact_wood_heavy_000 impact_wood_heavy_004 impact_plank_medium_000 impact_mining_000 drop_leather impact_punch_medium_002 impact_punch_heavy_002 impact_soft_heavy_001 footstep_grass_000 footstep_grass_001 impact_bell_heavy_000 chop knife_slice handle_coins metal_latch creak_1 book_flip_1 metal_pot_1 door_open_1; do
   get "$n" "$A/$n.ogg" "$T/ki" "$T/kr"
 done
+clone ereborstudios/kenney-ui-pack kui
+cp "$T/kui/sounds/click1.ogg" "$T/kui/sounds/click2.ogg" "$A/"
 
 # .gltf + .bin + doku (KayKit): getg <ad> <hedef_dizin> <kaynak_dizin>
 getg() {
@@ -56,6 +58,19 @@ for p in delapouite/sharp-axe delapouite/canned-fish delapouite/water-flask lorc
 done
 sed -i 's|<path d="M0 0h512v512H0z"/>||' godot/assets/icons/*.svg
 curl -sSL --fail -o godot/assets/fonts/BebasNeue-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
+# Quaternius Ultimate Stylized Nature (CC0): agac, cali, kaya. Dokular 4096 px oldugu icin kucultulur. Inmezse oyun Gobkit ile calisir.
+Q=godot/ultimate-stylized-nature
+if git clone -q --depth 1 --filter=blob:none --sparse https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature.git "$T/qn" && git -C "$T/qn" sparse-checkout set ultimate-stylized-nature; then
+  QS="$T/qn/ultimate-stylized-nature"
+  rm -rf "$Q"; mkdir -p "$Q/sources/Textures"
+  cp -r "$QS/materials" "$QS/prefabs" "$Q/"
+  cp -r "$QS/sources/FBX" "$Q/sources/"
+  for f in "$QS"/sources/Textures/*.png; do
+    convert "$f" -resize '512x512>' "$Q/sources/Textures/$(basename "$f")" || cp "$f" "$Q/sources/Textures/"
+  done
+  find "$Q" -name "*.import" -delete
+  echo "Quaternius doga paketi hazir"
+else echo "Quaternius doga paketi indirilemedi, atlandi"; fi
 # Kullanici paketleri (Quaternius, CC0): depodaki paketler/ klasorunden acilir. Yoksa oyun eski zombi ve silahlarla calisir.
 mkdir -p "$M/sv"
 if [ -f paketler/universal_animation_library_2standard.zip ]; then
