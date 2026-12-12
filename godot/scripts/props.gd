@@ -25,6 +25,8 @@ static func fit(n: Node3D, h: float) -> Node3D:
     return holder
 
 static func model(name: String) -> Node3D:
+    if name.begins_with("qn/"):
+        return (load("res://ultimate-stylized-nature/prefabs/%s.tscn" % name.substr(3)) as PackedScene).instantiate() as Node3D
     var ext := ".gltf" if name.contains("/") else ".glb"
     return (load("res://assets/models/%s%s" % [name, ext]) as PackedScene).instantiate() as Node3D
 

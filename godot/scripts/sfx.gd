@@ -5,6 +5,7 @@ var cache := {}
 var pool: Array = []
 var idx := 0
 var drone: AudioStreamPlayer
+var wind: AudioStreamPlayer
 
 func _ready() -> void:
     inst = self
@@ -17,6 +18,11 @@ func _ready() -> void:
     drone.volume_db = -80.0
     add_child(drone)
     drone.play()
+    wind = AudioStreamPlayer.new()
+    wind.stream = _make_wind()
+    wind.volume_db = -30.0
+    add_child(wind)
+    wind.play()
 
 static func p(n: String, db := 0.0, pitch := 1.0) -> void:
     if inst != null:
@@ -38,6 +44,28 @@ func _play(n: String, db: float, pitch: float) -> void:
 
 func set_drone(db: float) -> void:
     drone.volume_db = db
+    wind.volume_db = -30.0 if db < -70.0 else -21.0
+
+func _make_wind() -> AudioStreamWAV:
+    var rate := 22050
+    var n := rate * 8
+    var data := PackedByteArray()
+    data.resize(n * 2)
+    var a := 0.0
+    var b := 0.0
+    for i in n:
+        var t := float(i) / rate
+        a += (randf_range(-1.0, 1.0) - a) * 0.05
+        b += (a - b) * 0.1
+        var gust := 0.55 + 0.25 * sin(TAU * t / 8.0) + 0.2 * sin(TAU * t * 3.0 / 8.0 + 1.3)
+        data.encode_s16(i * 2, int(clampf(b * 7.0 * gust, -1.0, 1.0) * 14000.0))
+    var w := AudioStreamWAV.new()
+    w.format = AudioStreamWAV.FORMAT_16_BITS
+    w.mix_rate = rate
+    w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+    w.loop_end = n
+    w.data = data
+    return w
 
 func _make_drone() -> AudioStreamWAV:
     var rate := 22050

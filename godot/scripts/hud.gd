@@ -113,6 +113,9 @@ func _ready() -> void:
     root.set_anchors_preset(Control.PRESET_FULL_RECT)
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
+    get_tree().node_added.connect(func(n: Node) -> void:
+        if n is Button:
+            (n as Button).pressed.connect(func() -> void: Sfx.p("click1", -6.0)))
     var th := Theme.new()
     var fp := "res://assets/fonts/BebasNeue-Regular.ttf"
     if ResourceLoader.exists(fp):
@@ -291,6 +294,7 @@ func _input(e: InputEvent) -> void:
         if t.pressed:
             for i in 8:
                 if Rect2((slots[i] as Control).position, Vector2(74, 74)).has_point(t.position):
+                    Sfx.p("click2", -8.0)
                     slot_pressed.emit(i)
                     return
             if t.position.distance_to(atk.position + Vector2(60, 60)) < 90.0:

@@ -9,6 +9,8 @@ CC0 (kredi gerekmez ama belirtilir):
 - Yıkık kasaba (binalar, arabalar, çöp konteyneri, sokak lambası): KayKit City Builder Bits 1.0, Kay Lousberg. https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0
 - Ölü ağaçlar, çitler, mezar taşı: KayKit Halloween Bits 1.0, Kay Lousberg. https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0
 - Ses efektleri: Kenney Impact Sounds ve RPG Audio, Godot sürümleri. https://github.com/Boyquotes/kenney-impact-sounds-for-godot ve https://github.com/Boyquotes/kenney-rpg-audio-for-godot
+- Ağaç, ölü ağaç, çalı, kaya, çimen, çiçek: Ultimate Stylized Nature, Quaternius (CC0, dokular 512 px'e küçültülür). https://quaternius.com, depo kopyası: https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature
+- Arayüz tıklama sesleri: Kenney UI Pack. https://github.com/ereborstudios/kenney-ui-pack
 - Zemin dokusu (isteğe bağlı, derleme sırasında indirilirse): Poly Haven, aerial_grass_rock (CC0). https://polyhaven.com
 
 Atf gerektiren:

@@ -9,6 +9,11 @@ const FAR := ["mountain001", "mountain002", "mountain003", "mountainfar001", "mo
 const GRASS := ["grass001", "grass002", "grass003", "reed001", "reed002"]
 signal message(text: String)
 signal wall_broken(pos: Vector3)
+const QN_TREES := ["qn/pine_tree_1", "qn/pine_tree_2", "qn/pine_tree_3", "qn/pine_tree_4", "qn/pine_tree_5", "qn/pine_tree_1", "qn/pine_tree_3", "qn/pine_tree_5", "qn/maple_tree_1", "qn/maple_tree_4", "qn/normal_tree_5", "qn/birch_tree_4"]
+const QN_DEAD := ["qn/dead_tree_1", "qn/dead_tree_2", "qn/dead_tree_3", "qn/dead_tree_4", "qn/dead_tree_5", "qn/dead_tree_6", "qn/dead_tree_7", "qn/dead_tree_8", "qn/dead_tree_9", "qn/dead_tree_10"]
+const QN_ROCKS := ["qn/rock_1", "qn/rock_2", "qn/rock_3", "qn/rock_4", "qn/rock_5"]
+const QN_BUSHES := ["qn/bush", "qn/bush_large", "qn/bush_small", "qn/bush_flowers"]
+const QN_GRASS := [["qn/grass_large", 0.8], ["qn/grass_large", 0.6], ["qn/grass_small", 0.45], ["qn/plant_1", 0.7], ["qn/flower_1_clump", 0.5], ["qn/flower_3_clump", 0.5], ["qn/flower_5_clump", 0.5]]
 const LOOT := ["chest", "crates_stacked", "box_large", "barrel_large", "box_small"]
 const DECOR := ["pillar", "table_medium", "barrier_half", "barrier", "torch_lit", "hw/fence", "hw/fence_broken", "hw/gravestone"]
 const CARS := ["city/car_hatchback", "city/car_police", "city/car_sedan", "city/car_stationwagon", "city/car_taxi"]
@@ -38,10 +43,17 @@ func _ready() -> void:
     nz2.seed = randi()
     nz2.frequency = 0.035
     _terrain()
-    _scatter(TREES, 110, 3.5, 6.5, "w", 3, 0.9, 9.0)
-    _scatter(DEAD, 70, 3.5, 6.0, "w", 3, 0.8, 9.0)
-    _scatter(ROCKS, 60, 1.0, 2.2, "s", 4, 1.3, 8.0)
-    _scatter(BUSHES, 55, 0.9, 1.5, "b", 2, 0.8, 8.0)
+    var qn := ResourceLoader.exists("res://ultimate-stylized-nature/prefabs/pine_tree_1.tscn")
+    if qn:
+        _scatter(QN_TREES, 100, 5.5, 9.5, "w", 3, 0.9, 9.0)
+        _scatter(QN_DEAD, 55, 3.5, 6.0, "w", 3, 0.8, 9.0)
+        _scatter(QN_ROCKS, 60, 1.2, 2.6, "s", 4, 1.3, 8.0)
+        _scatter(QN_BUSHES, 55, 1.0, 1.8, "b", 2, 0.8, 8.0)
+    else:
+        _scatter(TREES, 110, 3.5, 6.5, "w", 3, 0.9, 9.0)
+        _scatter(DEAD, 70, 3.5, 6.0, "w", 3, 0.8, 9.0)
+        _scatter(ROCKS, 60, 1.0, 2.2, "s", 4, 1.3, 8.0)
+        _scatter(BUSHES, 55, 0.9, 1.5, "b", 2, 0.8, 8.0)
     _scatter(CLIFFS, 10, 5.0, 9.0, "c", 9999, 3.0, 30.0)
     for i in 16:
         var a := TAU * i / 16.0 + randf() * 0.3
@@ -52,8 +64,12 @@ func _ready() -> void:
         add_child(n)
     _camps()
     _town()
-    for g in GRASS:
-        _multi(g, 140, 0.45 if g.begins_with("grass") else 1.2)
+    if qn:
+        for g in QN_GRASS:
+            _multi(str(g[0]), 260, float(g[1]))
+    else:
+        for g in GRASS:
+            _multi(g, 140, 0.45 if g.begins_with("grass") else 1.2)
     total = objs.size()
     for i in total:
         (objs[i] as Dictionary)["id"] = i
@@ -92,6 +108,10 @@ func _multi(name: String, count: int, h: float) -> void:
         inst.free()
         return
     var mesh := (found[0] as MeshInstance3D).mesh
+    for si in mesh.get_surface_count():
+        var sm := (found[0] as MeshInstance3D).get_active_material(si)
+        if sm != null:
+            mesh.surface_set_material(si, sm)
     var bb := mesh.get_aabb()
     var s0: float = h / maxf(0.01, bb.size.y)
     var mm := MultiMesh.new()
